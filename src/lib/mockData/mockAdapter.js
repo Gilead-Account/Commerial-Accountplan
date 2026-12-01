@@ -131,6 +131,19 @@ const picklistLabels = {
       Inactive: 'Inactive'
     }
   },
+
+  Account_Team_Member_vod__c: {
+    KPH_CTAM_Territory_Description__c: {
+      Active: 'Active',
+      Inactive: 'Inactive',
+    },
+    KPH_Participation__c: {
+      Lead: 'Lead',
+      Core: 'Core',
+      Extended: 'Extended',
+    },
+  },
+  
   KPH_Barriers_and_Tactical_Actions__c: {
     KPH_Status__c: {
       'Identified - Not Started': 'Identified - Not Started',
@@ -211,17 +224,7 @@ const picklistLabels = {
       MM: 'MM',
     },
   },
-  Account_Team_Member_vod__c: {
-    Account_Team_Member_Active__c: {
-      Active: 'Active',
-      Inactive: 'Inactive',
-    },
-    KPH_Participation__c: {
-      Lead: 'Lead',
-      Core: 'Core',
-      Extended: 'Extended',
-    },
-  },
+
   KPH_Stakeholder_Map__c: {
     KPH_Title__c: {
       'Bispecifics Lead': 'Bispecifics Lead',

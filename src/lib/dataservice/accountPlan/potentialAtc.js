@@ -78,8 +78,8 @@ const BASE_FIELDS = [
   ...ACCOUNT_PLAN_APPROVAL_FIELDS,
   'Account_vod__r.KPH_Potential_ATC__c',
   'KPH_Dry_Run_Date__c',
-  'Account_Team_Member_vod__c',
   'KPH_Role__c',
+  'KPH_CTAM_Territory_Description__c',
 
 ];
 export const RELATIONSHIP_FIELDS = [
@@ -176,7 +176,7 @@ export const needsUserNameLookup = (rows) =>
   export const formatDate = (value) => {
   if (!value) return '--'
   const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(value));
-  if(m) return `${m[1]}-${m[2]}-${m[3]}`
+  if(m) return `${m[2]}/${m[3]}/${m[1]}`
   const d = new Date(value);
   return Number.isNaN(d.getTime()) ? String(value) : d.toISOString().slice(0, 10);
 };
@@ -212,7 +212,7 @@ const toAccountPlanRow = (row, {userNamesById = new Map()} = {}) => {
     lastBarrierTacticalActionUpdate:r.KPH_LAST_BARRIER_TACTICAL_ACTION_UPDATE__c || null,
     lastAccountInsightUpdate:r.KPH_Last_Account_Insight_Update__c || null,
     lastRefreshDate:r.KPH_Last_Refresh_Date__c || null,
-    ctamTerritoryDescription:displayString(r.Account_Team_Member_vod__c) || EMPTY_DISPLAY_VALUE,
+    ctamTerritoryDescription:displayString(r.KPH_CTAM_Territory_Description__c) || EMPTY_DISPLAY_VALUE,
     rolePreuth:displayString(r.KPH_Role__c) || EMPTY_DISPLAY_VALUE,
     raw:r,
   };

@@ -72,9 +72,7 @@ const PLAN_FIELDS_BASE = [
   'KPH_Is_Submitted__c',
   'KPH_Dry_Run_Date__c',
   'KPH_Last_Refresh_Date__c',
-  'Account_Team_Member_vod__c'
-  // 'KPH_Potential_ATC__c',
-  // 'KPH_Account_Phase__c',
+ 
 ];
 
 export const PLAN_FIELDS = isOnline()

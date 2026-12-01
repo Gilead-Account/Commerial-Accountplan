@@ -231,7 +231,9 @@ const visibleCountryOptions = useMemo(
     try {
       const address = addresses.find((a) => a.id === form.addressId) || null;
       const isChildAccount = !!(form.useParent && form.primaryParentId);
-      console.log('continue button isChildAccount:', isChildAccount,typeof isChildAccount)
+      const isCreateApStakeholder = !!(form.useParent && form.primaryParentId);
+      console.log('continue button isChildAccount:', isChildAccount,typeof isChildAccount);
+      console.log('continue button isCreateApStakeholder:', isCreateApStakeholder,typeof isCreateApStakeholder)
       await onCreate({
         recordTypeId: form.recordTypeId,
         salutation: form.salutation,
@@ -244,6 +246,7 @@ const visibleCountryOptions = useMemo(
         address: form.useParent ? address : null,
         npi: showNpi ? form.npi : '',
         isChildAccount,
+        //isCreateApStakeholder,
         manualAddress: form?.useParent ? null :{
           line1:form.addrLine1, line2: form.addrLine2, city:form.addrCity, state:form.addrState,
           country:form.addrCountry, zip: form.addrZip,

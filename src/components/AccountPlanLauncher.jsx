@@ -18,10 +18,15 @@ const ACCOUNT_PLAN_LAUNCHER_COLUMNS = [
   { key: 'marketAccessPrioritizedAccount', label: 'Market Access Prioritized Account' },
   { key: 'mmAtcPriorityAccount', label: 'MM ATC Priority Account' },
   { key: 'atcCohortDlbcl', label: 'ATC Cohort DLBCL' },
-  { key: 'planStatus', label: 'Plan Status' },
-  { key: 'territory', label: 'Territory' },
+  // { key: 'planStatus', label: 'Plan Status' },
+  // { key: 'territory', label: 'Territory' },
   { key: 'territoryDescription', label: 'Territory Description' },
-  { key: 'atcCertifiedDate', label: 'ATC Certified Date', type: 'date' },
+  // { key: 'atcCertifiedDate', label: 'ATC Certified Date', type: 'date' },
+  { key: 'lastAccountInsightUpdate', label: 'Last Account Insight Update', type: 'date' },
+  { key: 'lastAdditionalCriticalActivityUpdate',label: 'Last Critical Activity Update', type: 'date', }, 
+  { key: 'lastBarrierTacticalActionUpdate',label: 'Last Barrier & Driver Update',
+    type: 'date',
+  },
   { key: 'lastMpdReviewDate', label: 'Last MPD Review Date', type: 'date' },
   { key: 'submittedDate', label: 'Submitted Date', type: 'date' },
 ];
@@ -66,7 +71,7 @@ const PRE_AUTHORIZATION_COLUMNS = [
     label: 'Last Barrier & Driver Update',
     type: 'date',
   },
-   { key: 'dryRunDate', label: 'Dry Run DATE' },
+   { key: 'dryRunDate', label: 'Dry Run DATE', type:'date' },
 ];
 
 const LAUNCHER_COLUMN_BY_KEY = new Map(
