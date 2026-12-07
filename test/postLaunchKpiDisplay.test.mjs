@@ -59,7 +59,7 @@ test('dashboard restores both original business headings and retains the two mil
     milestones: { mmCertificationDate: '2026-11-16' },
   });
   assert.deepEqual(cards.map(({ heading }) => heading), [
-    'Reach to MM CAR T treaters', '“Trifecta” message to MM CAR T treaters',
+    'Reach to MM CART Treaters', '“Trifecta” message to MM CAR T treaters',
     'MM Certification Date', '1st Aph',
   ]);
   assert.equal(cards[0].value, '12 / 20');
@@ -113,8 +113,8 @@ test('missing or unavailable KPI data stays visibly unavailable without exposing
   }
 });
 
-test('invalid ratios cannot become reach counts or percentages', async () => {
-  for (const [reached, total] of [[-1, 2], [0.5, 2], [2, 1], [1, 0], [0, -1], [1, 2.5], [NaN, 2], [1, Infinity]]) {
+test('invalid numeric values cannot become reach counts or percentages', async () => {
+  for (const [reached, total] of [[-1, 2], [0.5, 2], [0, -1], [1, 2.5], [NaN, 2], [1, Infinity]]) {
     const { cards } = await render({ kpis: { reach: ready(reached, total), trifecta: ready(reached, total) } });
     for (const card of cards.slice(0, 2)) {
       assert.equal(card.value, '—', `Invalid ratio ${reached} / ${total} must not display a computed result`);
@@ -141,20 +141,78 @@ test('Commercial and Market Access profiles can see both qualified KPI cards', a
   for (const profile of ['Commercial Profile', 'KPH-CTAM Manager', 'KPH-Key Account Director', 'Market Access Profile']) {
     const { cards } = await render({ kpis: { reach: ready(1, 2), trifecta: ready(1, 2) } }, profile);
     assert.equal(cards.length, 4, profile);
-    assert.equal(cards[0].heading, 'Reach to MM CAR T treaters');
+    assert.equal(cards[0].heading, 'Reach to MM CART Treaters');
     assert.equal(cards[1].heading, '“Trifecta” message to MM CAR T treaters');
   }
 });
 
-test('Medical, unknown, and unresolved profiles do not render commercial KPI cards', async () => {
+test('Medical, unknown, and unresolved profiles do not render the KPI section', async () => {
   for (const profile of ['Medical Profile', 'KPH-Medical Science Liaison', 'Unknown Profile', '', null]) {
-    const { cards, text } = await render({
+    const { html, cards, text } = await render({
       kpis: { reach: ready(1, 2), trifecta: ready(1, 2) },
       milestones: { mmCertificationDate: '2026-11-16', firstApheresis: false },
     }, profile);
-    assert.deepEqual(cards.map(({ heading }) => heading), ['MM Certification Date', '1st Aph'], String(profile));
-    assert.equal(cards[0].value, '11-16-2026');
-    assert.equal(cards[1].value, 'No');
+    assert.equal(cards.length, 0, String(profile));
+    assert.doesNotMatch(html, /class="plc-dashboard"|aria-label="Post-launch KPIs"/);
+    assert.match(html, /aria-label="Account checklist"/);
     assert.doesNotMatch(text, /Reach to MM|Trifecta|50%|1\s*\/\s*2/i);
   }
+});
+
+test('blank and zero KPI values display zero counts without treating successful reads as unavailable', async () => {
+  for (const blank of [null, '', '  ', 0]) {
+    const { cards } = await render({ kpis: { reach: ready(blank, 20), trifecta: ready(blank, 20) } });
+    assert.equal(cards[0].value, '0 / 20');
+    assert.equal(cards[1].value, '0%');
+    assert.match(cards[1].text, /0\s*\/\s*20/);
+    assert.doesNotMatch(cards.map((card) => card.text).join(' '), /KPI unavailable|KPI not provided/);
+  }
+  const { cards } = await render({ kpis: { reach: ready(12, null), trifecta: ready(7, null) } });
+  assert.equal(cards[0].value, '12 / 0');
+  assert.match(cards[1].text, /7\s*\/\s*0/);
+});
+
+test('checklist due dates are read-only, blank when missing, and highlight only overdue incomplete items', async () => {
+  const today = new Date();
+  const localToday = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const dates = [
+    ['Past incomplete', '2000-01-01', 'Not Started', true],
+    ['Past completed', '2000-01-01', 'Completed', false],
+    ['Due today', localToday, 'Not Started', false],
+    ['Future', '2099-01-01', 'Not Started', false],
+    ['Missing date', null, 'Not Started', false],
+  ];
+  const { html } = await render({ checklistItems: dates.map(([description, dueDate, status], index) => ({
+    id: String(index), accountId: '001000000000001', description, dueDate, status,
+    functionName: 'Commercial/Market Access', accountable: 'CTAM', comments: '',
+  })) });
+  const body = html.match(/<tbody\b[^>]*>([\s\S]*?)<\/tbody>/)?.[1] || '';
+  const rows = [...body.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)].map((match) => match[1]);
+  assert.equal(rows.length, dates.length);
+  for (const [description, dueDate, , overdue] of dates) {
+    const row = rows.find((markup) => markup.includes(description));
+    const cell = row.match(/<td data-label="Due Date" class="([^"]*)">([\s\S]*?)<\/td>/);
+    assert.ok(cell, description);
+    assert.equal(cell[1].includes('is-overdue'), overdue, description);
+    assert.doesNotMatch(cell[2], /input|select|textarea|button/);
+    if (dueDate === null) assert.equal(textContent(cell[2]), '');
+    assert.equal(cell[2].includes('(Overdue)'), overdue, description);
+  }
+});
+
+test('Gold preview keeps certification read-only and retains calculated checklist dates', async () => {
+  const data = {
+    accountId: '001000000000001',
+    milestones: { mmCertificationDate: '2027-01-04' },
+    checklistItems: [{
+      id: 'awareness', functionName: 'Commercial/Market Access',
+      description: 'Account Awareness of Kite Konnect Offerings',
+      status: 'Not Started', comments: '', dueDate: '2027-02-03',
+    }],
+  };
+  const { html, cards, text } = await render(data);
+  assert.equal(cards.find((card) => card.heading === 'MM Certification Date').value, '01-04-2027');
+  assert.doesNotMatch(html, /type="date"/);
+  assert.doesNotMatch(text, /Preview MM Certification Date|Gold preview|Reset/);
+  assert.match(html, /data-label="Due Date"[^>]*>02\/03\/2027/);
 });

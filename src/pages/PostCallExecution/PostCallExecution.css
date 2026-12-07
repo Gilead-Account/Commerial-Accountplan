@@ -3,7 +3,7 @@
   --plc-muted: #576b78;
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 18px;
   min-width: 0;
   padding: 15px 8px 8px;
   color: var(--plc-ink);
@@ -77,6 +77,7 @@
 .plc-table tr:last-child td { border-bottom: 0; }
 .plc-task { font-weight: 700; }
 .plc-table .plc-date { padding-inline: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.plc-table .plc-date.is-overdue { color: #a32f36; }
 .plc-missing { color: var(--plc-muted); font-weight: 400; }
 .plc-status-control { position: relative; }
 .plc-table .plc-status {
@@ -166,8 +167,8 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  min-height: 180px;
-  padding: 18px 16px;
+  min-height: 136px;
+  padding: 12px 14px;
   overflow: hidden;
   border: 1px solid #85cdeb;
   border-radius: 14px;
@@ -175,8 +176,16 @@
   box-shadow: 0 14px 22px rgba(38, 98, 121, .07);
 }
 .plc-metric::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px; background: #3b97c0; }
-.plc-metric-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; min-height: 60px; }
-.plc-metric-heading h3 { flex: 1; min-width: 0; margin: 0; color: #2f5267; font-size: 14px; line-height: 1.4; font-weight: 700; }
+.plc-metric-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.plc-metric-heading h3 { flex: 1; min-width: 0; margin: 0; }
+.plc-metric-heading h3,
+.plc-metric-value {
+  color: #183f5f;
+  font-family: inherit;
+  font-size: 20px;
+  line-height: 1.2;
+  font-weight: 700;
+}
 .plc-metric-icon {
   box-sizing: border-box;
   display: flex;
@@ -192,8 +201,8 @@
   box-shadow: 0 8px 14px rgba(38, 98, 121, .07);
 }
 .plc-metric-icon svg { display: block; width: 22px; height: 22px; }
-.plc-metric-value { margin-top: 22px; color: #183f5f; font-size: clamp(24px, 2vw, 32px); line-height: 1.2; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.plc-metric-value.is-milestone { font-size: clamp(20px, 1.8vw, 26px); white-space: nowrap; }
+.plc-metric-value { margin-top: 8px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.plc-metric-value.is-milestone { white-space: nowrap; }
 .plc-kpi-error { margin: 4px 0 0; color: #8d3640; font-size: 11px; }
 .plc-kpi-note { margin: 4px 0 0; color: var(--plc-muted); font-size: 11px; }
 .plc-metric-counts { margin: 4px 0 0; color: #355f75; font-size: 13px; line-height: 1.4; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -223,13 +232,12 @@
 @media (max-width: 540px) {
   .page-post-launch { padding: 0; }
   .plc-table thead th button { padding-inline: 10px; font-size: 12px; }
-  .plc-metric { padding: 12px; min-height: 130px; }
+  .plc-metric { padding: 10px; min-height: 112px; }
   .plc-dashboard { gap: 12px; }
-  .plc-metric-heading h3 { font-size: 12px; }
+  .plc-metric-heading h3,
+  .plc-metric-value { font-size: 18px; }
   .plc-metric-icon { flex-basis: 30px; width: 30px; height: 30px; }
   .plc-metric-icon svg { width: 18px; height: 18px; }
-  .plc-metric-value { margin-top: 20px; font-size: 26px; }
-  .plc-metric-value.is-milestone { font-size: 20px; }
 }
 @media (max-width: 380px) {
   .plc-dashboard { grid-template-columns: minmax(0, 1fr); }

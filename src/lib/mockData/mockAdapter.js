@@ -5,6 +5,11 @@
 // shaped for an Account Plan / Overview screen.
 
 import { fixtures, filterByWhere, PLAN_ID } from '@/lib/mockData/fixtures';
+import dueDatePreview from './postLaunchDueDateRules.json';
+
+// Gold rules supplied for the local preview. The production alias
+// exports null so sample configuration never substitutes for CRM data.
+export const postLaunchDueDatePreview = dueDatePreview;
 
 const wrap = (obj) => {
   const out = {};
@@ -224,7 +229,17 @@ const picklistLabels = {
       MM: 'MM',
     },
   },
-
+ Account_Team_Member_vod__c: {
+    Account_Team_Member_Active__c: {
+      Active: 'Active',
+      Inactive: 'Inactive',
+    },
+    KPH_Participation__c: {
+      Lead: 'Lead',
+      Core: 'Core',
+      Extended: 'Extended',
+    },
+  },
   KPH_Stakeholder_Map__c: {
     KPH_Title__c: {
       'Bispecifics Lead': 'Bispecifics Lead',

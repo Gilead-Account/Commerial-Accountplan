@@ -1,0 +1,82 @@
+{
+  "tier": "Gold",
+  "rules": [
+    {
+      "id": "gold-ready-to-go-email",
+      "checklistItem": "Send “Ready to Go” Email following Site Authorization",
+      "tier": "Gold",
+      "type": "Fixed",
+      "fixedDate": "2027-01-15"
+    },
+    {
+      "id": "silver-ready-to-go-email",
+      "checklistItem": "Send “Ready to Go” Email following Site Authorization",
+      "tier": "Silver",
+      "type": "Fixed",
+      "fixedDate": "2027-01-15"
+    },
+    {
+      "id": "bronze-ready-to-go-email",
+      "checklistItem": "Send “Ready to Go” Email following Site Authorization",
+      "tier": "Bronze",
+      "type": "Fixed",
+      "fixedDate": "2027-01-15"
+    },
+    {
+      "id": "gold-exception-availability",
+      "checklistItem": "Confirm Exception Availability (add exception process in MM profile section)",
+      "tier": "Gold",
+      "type": "Fixed",
+      "fixedDate": "2027-02-15"
+    },
+    {
+      "id": "gold-value-proposition",
+      "checklistItem": "Deliver Value Proposition (Verbal Presentation)",
+      "tier": "Gold",
+      "type": "Relative",
+      "offsetDays": 30
+    },
+    {
+      "id": "gold-formulary-inclusion",
+      "checklistItem": "Validate Formulary Inclusion",
+      "tier": "Gold",
+      "type": "Relative",
+      "offsetDays": 120
+    },
+    {
+      "id": "gold-emr-order-set",
+      "checklistItem": "Validate Confirmed EMR Order Set Inclusion",
+      "tier": "Gold",
+      "type": "Relative",
+      "offsetDays": 120
+    },
+    {
+      "id": "gold-national-broadcast",
+      "checklistItem": "Send national broadcast invitation to P1 / P2 (Gold / Silver)",
+      "tier": "Gold",
+      "type": "Relative",
+      "offsetDays": 15
+    },
+    {
+      "id": "gold-first-patient",
+      "checklistItem": "Identify 1st Patient",
+      "tier": "Gold",
+      "type": "Relative",
+      "offsetDays": 30
+    },
+    {
+      "id": "gold-first-pod-call",
+      "checklistItem": "Post Launch 1st POD call",
+      "tier": "Gold",
+      "type": "Relative",
+      "offsetDays": 7
+    },
+    {
+      "id": "gold-kite-konnect-awareness",
+      "checklistItem": "Account Awareness of Kite Konnect Offerings",
+      "tier": "Gold",
+      "type": "Relative",
+      "offsetDays": 30
+    }
+  ]
+}

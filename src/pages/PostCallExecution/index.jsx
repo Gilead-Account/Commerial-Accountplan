@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { savePostLaunchChecklistItem } from '@/lib/dataservice/accountPlan/postCallExecution';
 import {
   CHECKLIST_COMMENT_LIMIT, CHECKLIST_FUNCTIONS, CHECKLIST_STATUSES,
-  calendarDay, formatChecklistDate, sortChecklistItems,
+  calendarDay, formatChecklistDate, isChecklistItemOverdue, sortChecklistItems,
 } from '@/lib/postLaunchChecklist';
 import { canViewCommercialPostLaunchKpis, formatPostLaunchKpi } from '@/lib/postLaunchKpis';
 import './PostCallExecution.css';
@@ -25,6 +25,7 @@ function ChecklistRow({ item, isReadOnly, onItemChange }) {
   const statusPending = useRef(false);
   const commentPending = useRef(false);
   const mounted = useRef(true);
+  const overdue = isChecklistItemOverdue({ ...item, status });
   useEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; };
@@ -84,7 +85,10 @@ function ChecklistRow({ item, isReadOnly, onItemChange }) {
     <tr className={status === 'Completed' ? 'plc-row-completed' : ''}>
       <td data-label="Checklist Item" className="plc-task"><span>{item.description}</span></td>
       <td data-label="Accountable">{item.accountable || <span className="plc-missing">Not provided</span>}</td>
-      <td data-label="Due Date" className="plc-date">{formatChecklistDate(item.dueDate)}</td>
+      <td data-label="Due Date" className={`plc-date${overdue ? ' is-overdue' : ''}`}>
+        {formatChecklistDate(item.dueDate, '')}
+        {overdue && <span className="plc-sr-only"> (Overdue)</span>}
+      </td>
       <td data-label="Status">
         <label className="plc-sr-only" htmlFor={`${fieldId}-status`}>Status for {item.description}</label>
         <div className="plc-status-control">
@@ -140,7 +144,7 @@ function ReachKpi({ label, icon, metric, percentage = false }) {
   const ready = Boolean(formatted);
   const counts = formatted?.counts;
   const value = percentage ? formatted?.percentage : counts;
-  const noEligibleTreaters = ready && formatted.percentage === null;
+  const noEligibleTreaters = ready && formatted.counts === '0 / 0';
   return (
     <article className="plc-metric">
       <div className="plc-metric-heading"><h3>{label}</h3><DashboardIcon type={icon} /></div>
@@ -161,7 +165,7 @@ function Dashboard({ kpis = {}, milestones = {}, showCommercialKpis }) {
   return (
     <div className="plc-dashboard" role="region" aria-label="Post-launch KPIs" style={{ '--plc-dashboard-columns': showCommercialKpis ? 4 : 2 }}>
       {showCommercialKpis && <>
-        <ReachKpi label="Reach to MM CAR T treaters" icon="reach" metric={kpis.reach} />
+        <ReachKpi label="Reach to MM CART Treaters" icon="reach" metric={kpis.reach} />
         <ReachKpi label="“Trifecta” message to MM CAR T treaters" icon="message" metric={kpis.trifecta} percentage />
       </>}
       <article className="plc-metric">
@@ -189,7 +193,8 @@ export default function PostCallExecution({ data, onItemChange, isReadOnly = fal
     <section className="page page-post-launch" aria-labelledby="plc-title">
       <h2 id="plc-title" className="plc-sr-only">Post Launch Checklist</h2>
       {isReadOnly && <p className="plc-readonly" role="status">This account plan is view only. Checklist updates are unavailable.</p>}
-      <Dashboard kpis={data.kpis} milestones={data.milestones} showCommercialKpis={canViewCommercialPostLaunchKpis(currentUserProfileName)} />
+      {canViewCommercialPostLaunchKpis(currentUserProfileName) && <Dashboard kpis={data.kpis} milestones={data.milestones}
+        showCommercialKpis />}
       <section className="plc-checklist-panel" aria-label="Account checklist">
         {visibleItems.length === 0 ? <div className="plc-empty">No checklist items are available for this Account.</div> : <div className="plc-table-container">
           <table className="plc-table" aria-label="Post Launch Checklist">

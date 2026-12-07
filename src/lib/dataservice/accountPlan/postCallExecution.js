@@ -1,10 +1,11 @@
 import { buildIdMatchWhere, inClause, runQuery, unwrap, updateRecord } from '@/lib/dataservice/query';
 import { requireCurrentAccountPlanId, resolveShellContextForPlanId } from '@/lib/dataservice/accountPlan/shared';
+import { postLaunchDueDatePreview } from '@/lib/mockData/mockAdapter';
 import {
   CHECKLIST_COMMENT_LIMIT, CHECKLIST_FUNCTIONS, CHECKLIST_STATUSES,
-  calendarDay, checklistRecordKey, normalizeChecklistStatus, sortChecklistItems,
+  applyCommercialChecklistDueDates, calendarDay, checklistRecordKey, normalizeChecklistStatus, sortChecklistItems,
 } from '@/lib/postLaunchChecklist';
-import { formatPostLaunchKpi } from '@/lib/postLaunchKpis';
+import { buildStoredPostLaunchKpi } from '@/lib/postLaunchKpis';
 
 export const POST_LAUNCH_OBJECT = 'KPH_Post_Launch_Checklist_Item__c';
 export const POST_LAUNCH_FIELDS = [
@@ -15,6 +16,8 @@ const MM_CERTIFICATION_DATE_FIELD = 'MM_Certification_Date__c';
 const ACCOUNT_KPI_FIELDS = {
   accountKpi: 'KPH_Account_KPI__c',
   interactionKpi: 'KPH_Interaction_KPI__c',
+  trifectaCallKpi: 'KPH_Trifecta_Call_KPI__c',
+  trifectaHcpKpi: 'KPH_Trifecta_HCP_KPI__c',
 };
 
 const sameId = (a, b) => Boolean(a && b) && checklistRecordKey(a) === checklistRecordKey(b);
@@ -88,6 +91,7 @@ const fetchCertificationMilestone = async (accountId) => {
 
 const fetchAccountKpi = async (accountId, field) => {
   const unavailable = { value: null, status: 'unavailable' };
+  if (!field) return unavailable;
   const where = buildIdMatchWhere('Id', accountId);
   if (!where) return unavailable;
   try {
@@ -97,7 +101,7 @@ const fetchAccountKpi = async (accountId, field) => {
     const account = rows.map(unwrap).find((row) => sameId(row?.Id, accountId));
     if (!account || !Object.prototype.hasOwnProperty.call(account, field)) return unavailable;
     const value = account[field];
-    if (value === null || value === '') return { value: null, status: 'ready' };
+    if (value === null || (typeof value === 'string' && value.trim() === '')) return { value: 0, status: 'ready' };
     if (typeof value === 'number' && Number.isFinite(value) && Number.isInteger(value)) {
       return { value, status: 'ready' };
     }
@@ -122,15 +126,21 @@ export const loadPostCallExecution = async () => {
     Promise.all(Object.entries(ACCOUNT_KPI_FIELDS).map(async ([key, field]) =>
       [key, await fetchAccountKpi(accountId, field)])),
   ]);
-  // Confirmed mapping: Account KPI is A, Interaction KPI is B. Both cards
-  // display this CRM-owned pair; Trifecta also presents it as a percentage.
-  const { accountKpi, interactionKpi } = Object.fromEntries(kpiEntries);
-  const metric = { reached: accountKpi.value, total: interactionKpi.value, status: 'unavailable' };
-  if (accountKpi.status === 'ready' && interactionKpi.status === 'ready') {
-    metric.status = metric.reached === null || metric.total === null ? 'empty' : 'ready';
-    if (metric.status === 'ready' && !formatPostLaunchKpi(metric)) metric.status = 'unavailable';
-  }
-  return { ...context, accountId, checklistItems, milestones, kpis: { reach: { ...metric }, trifecta: { ...metric } } };
+  // CRM owns the scheduled calculation, date window, and Production launch
+  // filter. Display its last completed run; do not apply client-side gates
+  // that would hide Sandbox test results before January 4, 2027.
+  const { accountKpi, interactionKpi, trifectaCallKpi, trifectaHcpKpi } = Object.fromEntries(kpiEntries);
+  const kpis = {
+    reach: buildStoredPostLaunchKpi(interactionKpi, accountKpi),
+    trifecta: buildStoredPostLaunchKpi(trifectaCallKpi, trifectaHcpKpi),
+  };
+  const datedItems = postLaunchDueDatePreview
+    ? applyCommercialChecklistDueDates(checklistItems, { ...postLaunchDueDatePreview, ...milestones })
+    : checklistItems;
+  return {
+    ...context, accountId, checklistItems: sortChecklistItems(datedItems), milestones,
+    kpis,
+  };
 };
 
 export const savePostLaunchChecklistItem = (item, changes) => {

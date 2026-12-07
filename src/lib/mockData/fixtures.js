@@ -21,15 +21,15 @@ const wrap = (obj) => {
 
 // Local preview examples only; CRM owns the production catalog and due dates.
 const previewChecklist = [
-  ['Send national broadcast invitation to P1 / P2 (Gold / Silver)', 'CTAM', '2027-01-04'],
-  ['Deliver “Now Approved” Email (Billing code, P&T Monograph, etc.)', 'Community Clinics: MAx RAD; Hospital: MAx KAD', '2027-01-06'],
-  ['Confirm Exception Availability (add exception process in MM profile section)', 'Community Clinics: MAx RAD; Hospital: MAx KAD', '2027-01-08'],
-  ['Deliver Value Proposition (Verbal Presentation)', 'Community Clinics: MAx RAD; Hospital: MAx KAD', '2027-01-11'],
-  ['Validate Formulary Inclusion', 'Community Clinics: MAx RAD; Hospital: MAx KAD', '2027-01-13'],
-  ['Validate Confirmed EMR Order Set Inclusion', 'MAx KAD/RAD', '2027-01-15'],
-  ['Identify 1st Patient', 'CTAM', '2027-01-18'],
-  ['Post Launch 1st POD call', 'CTAM', '2027-01-20'],
-  ['Account Awareness of Kite Konnect Offerings', 'Case Manager', null],
+  ['Send national broadcast invitation to P1 / P2 (Gold / Silver)', 'CTAM', '2027-01-19'],
+  ['Send “Ready to Go” Email following Site Authorization', 'Community Clinics: MAx RAD; Hospital: MAx KAD', '2027-01-15'],
+  ['Confirm Exception Availability (add exception process in MM profile section)', 'Community Clinics: MAx RAD; Hospital: MAx KAD', '2027-02-15'],
+  ['Deliver Value Proposition (Verbal Presentation)', 'Community Clinics: MAx RAD; Hospital: MAx KAD', '2027-02-03'],
+  ['Validate Formulary Inclusion', 'Community Clinics: MAx RAD; Hospital: MAx KAD', '2027-05-04'],
+  ['Validate Confirmed EMR Order Set Inclusion', 'MAx KAD/RAD', '2027-05-04'],
+  ['Identify 1st Patient', 'CTAM', '2027-02-03'],
+  ['Post Launch 1st POD call', 'CTAM', '2027-01-11'],
+  ['Account Awareness of Kite Konnect Offerings', 'Case Manager', '2027-02-03'],
   ['Determine expected timeframe for first Anito-cel administration in the first 30, 60, 90 days after approval', 'MSL', '2027-01-08'],
   ['Assess site confidence in clinical and AE management after activation', 'MSL', '2027-01-12'],
   ['Additional education provided post-activation', 'MSL', '2027-01-15'],
@@ -362,6 +362,8 @@ wrap({
       MM_Certification_Date__c: '2026-11-16', // Local preview only; production reads the Account field.
       KPH_Account_KPI__c: 3, // Local preview only; production reads the Account field.
       KPH_Interaction_KPI__c: 12,
+      KPH_Trifecta_Call_KPI__c: 7,
+      KPH_Trifecta_HCP_KPI__c: 20,
     }),
     wrap({
       Id: '0018C00000MSite1AA',

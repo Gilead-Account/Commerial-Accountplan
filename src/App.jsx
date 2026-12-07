@@ -84,7 +84,7 @@ const PAGES = [
   { key: 'account-insights', label: 'Account Insights', shortLabel: 'IN', implemented: true, loader: loadAccountProfile, dataKey: 'kpi' },
   { key: 'stakeholders', label: 'Stakeholders', shortLabel: 'SH', implemented: true, loader: loadStakeholders },
   { key: 'team-members', label: 'Team Members', shortLabel: 'TM', implemented: true, loader: loadTeamMembers },
-  //{ key: 'post-call-execution', label: 'Post Launch Checklist', shortLabel: 'PL', implemented: true, loader: loadPostCallExecution },
+  { key: 'post-call-execution', label: 'Post Launch Checklist', shortLabel: 'PL', implemented: true, loader: loadPostCallExecution },
 ];
 
 const PAGE_BY_KEY = Object.fromEntries(PAGES.map((p) => [p.key, p]));

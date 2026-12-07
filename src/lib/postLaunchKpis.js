@@ -18,8 +18,9 @@ const hasTrifectaMaterial = (materials) => Array.isArray(materials) && materials
 // here infers CRM object names, relationship fields, or content identifiers.
 // Active HCPs require an explicit false deletion flag; unknown flags do not
 // qualify. The user-confirmed policy includes interactions exactly 60 days old.
-// This reference calculator is separate from the production stored-Account
-// A/B reader; it does not interpret the Account KPI scalar fields.
+// accountId on each normalized HCP row represents an ATC affiliation; it
+// need not be the HCP's primary Account. This test reference is separate
+// from the CRM batch job and the production stored-Account KPI reader.
 export const calculatePostLaunchKpis = ({
   accountId, hcps, interactions, now = new Date(), includeDay60 = true,
 } = {}) => {
@@ -53,9 +54,9 @@ export const calculatePostLaunchKpis = ({
     if (day === null) throw new TypeError('An eligible HCP interaction has an invalid calendar date.');
     const age = today - day;
     if (day < LAUNCH_DAY || age < 0 || (includeDay60 ? age > WINDOW_DAYS : age >= WINDOW_DAYS)) continue;
-    if (interaction.isCommercial !== true) continue;
+    if (interaction.isCommercial !== true || interaction.isSubmitted !== true) continue;
 
-    if (interaction.isSubmitted === true && hasMmTopic(interaction.discussionTopics)) reached.add(hcpKey);
+    if (hasMmTopic(interaction.discussionTopics)) reached.add(hcpKey);
     if (interaction.hasTrifectaKeyMessage === true || interaction.mmIvaSummaryAccessed === true
       || hasTrifectaMaterial(interaction.productToolsUsed)) trifectaReached.add(hcpKey);
   }
@@ -68,6 +69,7 @@ export const calculatePostLaunchKpis = ({
 };
 
 const asCount = (value) => {
+  if (value === null || (typeof value === 'string' && value.trim() === '')) return 0n;
   if (typeof value === 'number') {
     return Number.isSafeInteger(value) && value >= 0 ? BigInt(value) : null;
   }
@@ -79,7 +81,9 @@ export const formatPostLaunchKpi = (metric) => {
   if (metric?.status !== 'ready') return null;
   const reached = asCount(metric.reached);
   const total = asCount(metric.total);
-  if (reached === null || total === null || reached > total) return null;
+  if (reached === null || total === null) return null;
+  // Display CRM-owned counts as supplied, including when a blank total
+  // becomes zero. The page does not recalculate or repair batch results.
   const counts = `${reached} / ${total}`;
   if (total === 0n) return { counts, percentage: null };
   // Calculate tenths of a percentage point without losing any of the 18
@@ -90,9 +94,25 @@ export const formatPostLaunchKpi = (metric) => {
   return { counts, percentage };
 };
 
+export const buildStoredPostLaunchKpi = (numerator, denominator) => {
+  const metric = {
+    reached: numerator?.value ?? null,
+    total: denominator?.value ?? null,
+    status: 'unavailable',
+  };
+  if (numerator?.status !== 'ready' || denominator?.status !== 'ready') return metric;
+  // A blank field is a valid zero. A failed or inaccessible field remains
+  // unavailable, so field permissions/errors cannot masquerade as zero.
+  metric.reached = metric.reached === null ? 0 : metric.reached;
+  metric.total = metric.total === null ? 0 : metric.total;
+  metric.status = 'ready';
+  if (!formatPostLaunchKpi(metric)) metric.status = 'unavailable';
+  return metric;
+};
+
 export const canViewCommercialPostLaunchKpis = (profileName) => {
   if (typeof profileName !== 'string') return false;
   const profile = profileName.trim().toLowerCase().replace(/[_\u2013\u2014-]+/g, ' ').replace(/\s+/g, ' ');
   if (!profile || /medical|\bmsl\b|science|scientific|scientist|\bheor\b/.test(profile)) return false;
-  return /commercial|\bsales\b|\bctam\b|customer engagement|account manager|account director|therapy account|market access/.test(profile);
+  return /commercial|\bsales\b|\b(?:ctam|cad|rad|kad|nad)\b|customer engagement|account manager|account director|therapy account|market access/.test(profile);
 };

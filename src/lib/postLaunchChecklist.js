@@ -19,12 +19,60 @@ export const calendarDay = (value) => {
   return date.getTime() / 86400000;
 };
 
-export const formatChecklistDate = (value) => {
+export const formatChecklistDate = (value, emptyValue = 'Not provided') => {
   const day = calendarDay(value);
-  if (day === null) return 'Not provided';
+  if (day === null) return emptyValue;
   return new Date(day * 86400000).toLocaleDateString('en-US', {
     month: '2-digit', day: '2-digit', year: 'numeric', timeZone: 'UTC',
   });
+};
+
+// Rules are supplied as data by the caller; offsets and dates do not belong
+// in the calculator. Use civil day arithmetic to keep L as day 0 across DST.
+export const calculateChecklistDueDate = (rule, certificationDate) => {
+  if (!rule) return null;
+  let day;
+  if (rule.type === 'Fixed') {
+    if (typeof rule.fixedDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(rule.fixedDate)) return null;
+    day = calendarDay(rule.fixedDate);
+  } else if (rule.type === 'Relative') {
+    const launchDay = calendarDay(certificationDate);
+    if (launchDay === null || !Number.isSafeInteger(rule.offsetDays) || rule.offsetDays < 0) return null;
+    day = launchDay + rule.offsetDays;
+  } else {
+    return null;
+  }
+  if (day === null || day < calendarDay('0100-01-01') || day > calendarDay('9999-12-31')) return null;
+  return new Date(day * 86400000).toISOString().slice(0, 10);
+};
+
+// Normalized rule contract: { id?, checklistItem, tier, type,
+// offsetDays?, fixedDate? }. checklistItem is the exact checklist item value.
+// Do not guess another tier's rule or reuse a previously stored due date.
+export const applyCommercialChecklistDueDates = (items, { rules, tier, mmCertificationDate }) => {
+  if (!Array.isArray(rules)) throw new TypeError('Loaded checklist due date rules are required.');
+  const selectedTier = ['Gold', 'Silver', 'Bronze'].find((value) =>
+    value.toLowerCase() === String(tier || '').trim().toLowerCase());
+  return items.map((item) => {
+    if (item.functionName !== CHECKLIST_FUNCTIONS[0]) return item;
+    const matches = selectedTier ? rules.filter((rule) => rule
+      && rule.checklistItem === item.description && rule.tier === selectedTier) : [];
+    // Duplicate configuration is ambiguous; leave the date blank instead
+    // of choosing a rule according to the query's arbitrary return order.
+    const dueDateRule = matches.length === 1 ? matches[0] : null;
+    return {
+      ...item,
+      dueDateRule,
+      dueDate: calculateChecklistDueDate(dueDateRule, mmCertificationDate),
+    };
+  });
+};
+
+export const isChecklistItemOverdue = (item, today = new Date()) => {
+  if (item.functionName !== CHECKLIST_FUNCTIONS[0] || item.status === 'Completed') return false;
+  const dueDay = calendarDay(item.dueDate);
+  const currentDay = calendarDay(today);
+  return dueDay !== null && currentDay !== null && currentDay > dueDay;
 };
 
 export const sortChecklistItems = (items, key = 'dueDate', direction = 'asc') => {
