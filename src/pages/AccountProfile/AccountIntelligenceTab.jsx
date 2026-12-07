@@ -372,7 +372,7 @@ export default function AccountIntelligenceTab({
   };
 
   const isFieldDirty = (item) =>
-    item.editable && isNonEditable(item) && item.crmField && editValue(editableValues[item.key] ?? '') !== editValue(savedEditableValues[item.key] ?? '');
+    item.editable && !isNonEditable(item) && item.crmField && editValue(editableValues[item.key] ?? '') !== editValue(savedEditableValues[item.key] ?? '');
 
   const dirtyItems = useMemo(
     () => editableItems.filter((item) => item.editable && item.crmField && isFieldDirty(item)),
@@ -395,8 +395,10 @@ export default function AccountIntelligenceTab({
     if (!Object.keys(updates).length) return;
     setIsSaving(true);
     try {
-      await onSave(updates);
+      const ok = await onSave(updates);
+      if(ok !== false){
       setSavedEditableValues((current) => ({ ...current, ...savedUpdates }));
+      }
     } finally {
       setIsSaving(false);
     }

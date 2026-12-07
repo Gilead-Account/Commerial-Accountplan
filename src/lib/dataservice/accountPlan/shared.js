@@ -1207,33 +1207,27 @@ const resolvePlanStrategy = (planId, strategy) => {
 
 const buildBarrierDriverWriteFieldsWithPlanStrategy = (planId, form) => {
   const fields = buildBarrierDriverWriteFields(form);
-  // const strategyValue = barrierDriverUsesStrategy(form.indication)
-  //   ? String(form.strategy || '').trim()
-  //   : '';
-  const strategyValue = String(fields[BARRIER_DRIVER_STRATEGY_FIELD] || '').trim();
-  if(form?.isPotentialAtc || !strategyValue) return Promise.resolve(fields);
+  const strategyValue = barrierDriverUsesStrategy(form.indication)
+    ? String(form.strategy || '').trim()
+    : '';
+  if (form?.isPotentialAtc || !strategyValue) {
+    return Promise.resolve({
+      ...fields,
+      [PLAN_STRATEGY_LOOKUP_FIELD]: null,
+    });
+  }
+  if (!planId) {
+    return Promise.resolve(
+      form.planStrategyId
+        ? { ...fields, [PLAN_STRATEGY_LOOKUP_FIELD]: form.planStrategyId }
+        : fields
+    );
+  }
 
-  // if (!strategyValue) {
-  //   return Promise.resolve({
-  //     ...fields,
-  //     [PLAN_STRATEGY_LOOKUP_FIELD]: null,
-  //   });
-  // }
-  // if (!planId) {
-  //   return Promise.resolve(
-  //     form.planStrategyId
-  //       ? { ...fields, [PLAN_STRATEGY_LOOKUP_FIELD]: form.planStrategyId }
-  //       : fields
-  //   );
-  // }
-
-  // return resolvePlanStrategy(planId, strategyValue).then((planStrategyId) => ({
-  //   ...fields,
-  //   [PLAN_STRATEGY_LOOKUP_FIELD]: planStrategyId,
-  // }));
-   return resolvePlanStrategy(planId,strategyValue).then((planStrategyById)=>{
-    planStrategyById ? {...fields,[PLAN_STRATEGY_LOOKUP_FIELD]:planStrategyById}:fields
-   })
+  return resolvePlanStrategy(planId, strategyValue).then((planStrategyId) => ({
+    ...fields,
+    [PLAN_STRATEGY_LOOKUP_FIELD]: planStrategyId,
+  }));
 };
 
 const retryBarrierDriverWriteWithoutOptional = (writer, fields, omittedOptionalFields = []) =>

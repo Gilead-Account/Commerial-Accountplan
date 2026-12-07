@@ -47,7 +47,7 @@ const createdRecordId = (result, prefix) =>
   recordValue(result && result.data && (result.data.id || result.data.Id)) ||
   recordValue(result && (result.id || result.Id || result.recordId)) ||
   `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
-
+const EMPTY_OBJ ={};
 export default function AccountProfile({ data, initialTab, onNotify, isReadOnly = false }) {
   const [tab, setTab] = useState(() => resolveInitialTab(initialTab));
   const isPotentialAtc = useContext(PotentialAtcContext);
@@ -112,26 +112,37 @@ export default function AccountProfile({ data, initialTab, onNotify, isReadOnly 
   // the save handler just patches that one column on the profile record.
   const handleSaveProfileAnswer = async (item, value) => {
     if (isReadOnly) return;
+    if (profileId && item.crmField) {
+      await updateAccountProfileField(profileId, item.crmField, value);
+    }
     setProfileQuestionColumns((columns) =>
       columns.map((column) =>
         column.map((row) => (row.key === item.key ? { ...row, value } : row))
       )
     );
-    if (profileId && item.crmField) {
-      try {
-        await updateAccountProfileField(profileId, item.crmField, value);
-      } catch (error) {
-        console.warn('[accountProfile] profile answer save failed', error);
-      }
-    }
+    // if (profileId && item.crmField) {
+    //   try {
+    //     await updateAccountProfileField(profileId, item.crmField, value);
+    //   } catch (error) {
+    //     console.warn('[accountProfile] profile answer save failed', error);
+    //   }
+    // }
   };
 
   // MM Profile tab "Save" (per section): persist each edited MM field to its
   // KPH_Ecosystem_Plan__c column. `updates` is keyed by CRM API field name.
   const handleSaveMmProfile = async (updates) => {
-    if (isReadOnly || !profileId) return;
+    if (isReadOnly) return false;
+    if (!profileId){
+       onNotify?.({
+        title: 'Unable to save MM profile.',
+        detail: error?.message || 'Please try again.',
+        tone: 'danger',
+      });
+      return false;
+    }
     const entries = Object.entries(updates || {}).filter(([field]) => field);
-    if (!entries.length) return;
+    if (!entries.length) return false;
     try {
       for (const [field, value] of entries) {
         await updateAccountProfileField(profileId, field, value);
@@ -141,12 +152,14 @@ export default function AccountProfile({ data, initialTab, onNotify, isReadOnly 
         detail: 'Your changes have been saved.',
         refreshPages: true,
       });
+      return true;
     } catch (error) {
       onNotify?.({
         title: 'Unable to save MM profile.',
         detail: error?.message || 'Please try again.',
         tone: 'danger',
       });
+      return false;
     }
   };
 
@@ -393,8 +406,8 @@ export default function AccountProfile({ data, initialTab, onNotify, isReadOnly 
 
       {showAccountProfileTabs && tab === 'account-intelligence' && (
         <AccountIntelligenceTab
-          values={data.mmProfile || {}}
-          mmProfilePicklists={data.mmProfilePicklists || {}}
+          values={data.mmProfile || EMPTY_OBJ}
+          mmProfilePicklists={data.mmProfilePicklists || EMPTY_OBJ}
           isReadOnly={isReadOnly}
           onSave={handleSaveMmProfile}
           onSaveActionChange={setMmProfileSaveAction}

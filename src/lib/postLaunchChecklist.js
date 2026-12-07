@@ -2,15 +2,6 @@ export const CHECKLIST_FUNCTIONS = Object.freeze(['Commercial/Market Access', 'M
 export const CHECKLIST_STATUSES = Object.freeze(['Not Started', 'Completed']);
 export const CHECKLIST_COMMENT_LIMIT = 255;
 
-// PRD baseline assumptions; business approval is still required before release.
-export const REACH_LAUNCH_START = '2027-01-04';
-export const REACH_WINDOW_DAYS = 60;
-export const TRIFECTA_TASKS = Object.freeze([
-  'Confirm Exception Availability (add exception process in MM profile section)',
-  'Validate Formulary Inclusion',
-  'Deliver Value Proposition (Verbal Presentation)',
-]);
-
 export const normalizeChecklistStatus = (value) => value === 'Completed' ? 'Completed' : 'Not Started';
 
 // Compare civil dates as day numbers, so DST and UTC offsets cannot change age.
@@ -54,37 +45,7 @@ export const sortChecklistItems = (items, key = 'dueDate', direction = 'asc') =>
   });
 };
 
-export const calculateTrifecta = (items) => ({
-  // Preserve the documented baseline: matching records count, including duplicates.
-  completed: items.filter((item) => item.functionName === CHECKLIST_FUNCTIONS[0]
-    && TRIFECTA_TASKS.includes(item.description) && item.status === 'Completed').length,
-  total: TRIFECTA_TASKS.length,
-});
-
-const enabled = (value) => value === true || value === 1 || /^(true|yes|1)$/i.test(String(value || '').trim());
 export const checklistRecordKey = (value) => {
   const id = String(value || '').trim();
   return /^[a-zA-Z0-9]{15}(?:[a-zA-Z0-9]{3})?$/.test(id) ? id.slice(0, 15) : id;
-};
-const isTreater = (value) => String(value || '').split(';')
-  .some((entry) => entry.toLowerCase().replace(/[^a-z0-9]/g, '') === 'carttreater');
-
-export const eligibleReachHcpIds = (stakeholders) => [...new Map(stakeholders
-  .filter((row) => !enabled(row.KPH_Is_Deleted__c)
-    && enabled(row.KPH_MM_Target__c) && isTreater(row.KPH_MM_HCP_Classification__c)
-    && String(row.KPH_Account__c || '').trim())
-  .map((row) => [checklistRecordKey(row.KPH_Account__c), row.KPH_Account__c])).values()];
-
-export const calculateReach = (stakeholders, calls, now = new Date()) => {
-  const eligible = new Set(eligibleReachHcpIds(stakeholders).map(checklistRecordKey));
-  const today = calendarDay(now);
-  const launch = calendarDay(REACH_LAUNCH_START);
-  const reached = new Set();
-  for (const call of calls) {
-    const date = calendarDay(call.Call_Date_vod__c);
-    const hcpId = checklistRecordKey(call.Account_vod__c);
-    if (eligible.has(hcpId) && date !== null && today !== null && date >= launch
-      && date <= today && today - date < REACH_WINDOW_DAYS) reached.add(hcpId);
-  }
-  return { reached: reached.size, total: eligible.size };
 };

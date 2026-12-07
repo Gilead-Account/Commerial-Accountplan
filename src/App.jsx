@@ -1513,6 +1513,7 @@ const handleOpenApprovalHistoryForCtam = () => {
                   key={`${activeData.planId}:${activeData.accountId}`}
                   data={activeData}
                   isReadOnly={isReadOnly}
+                  currentUserProfileName={currentUserProfileName}
                   onItemChange={(id, patch) => syncPostLaunchChecklistItem(activeData.accountId, id, patch)}
                 />
               )}

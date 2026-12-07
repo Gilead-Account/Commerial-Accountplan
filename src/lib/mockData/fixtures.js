@@ -359,6 +359,9 @@ wrap({
       IsPersonAccount: false,
       Account_Identifier_vod__c: '998877',
       Account_Type__c: 'Hospital',
+      MM_Certification_Date__c: '2026-11-16', // Local preview only; production reads the Account field.
+      KPH_Account_KPI__c: 3, // Local preview only; production reads the Account field.
+      KPH_Interaction_KPI__c: 12,
     }),
     wrap({
       Id: '0018C00000MSite1AA',

@@ -1,9 +1,10 @@
-import { buildIdMatchWhere, inClause, runQuery, salesforceIdVariants, unwrap, updateRecord } from '@/lib/dataservice/query';
+import { buildIdMatchWhere, inClause, runQuery, unwrap, updateRecord } from '@/lib/dataservice/query';
 import { requireCurrentAccountPlanId, resolveShellContextForPlanId } from '@/lib/dataservice/accountPlan/shared';
 import {
   CHECKLIST_COMMENT_LIMIT, CHECKLIST_FUNCTIONS, CHECKLIST_STATUSES,
-  calculateReach, calendarDay, checklistRecordKey, eligibleReachHcpIds, normalizeChecklistStatus, sortChecklistItems,
+  calendarDay, checklistRecordKey, normalizeChecklistStatus, sortChecklistItems,
 } from '@/lib/postLaunchChecklist';
+import { formatPostLaunchKpi } from '@/lib/postLaunchKpis';
 
 export const POST_LAUNCH_OBJECT = 'KPH_Post_Launch_Checklist_Item__c';
 export const POST_LAUNCH_FIELDS = [
@@ -11,6 +12,10 @@ export const POST_LAUNCH_FIELDS = [
   'KPH_Due_Date__c', 'KPH_Status__c', 'KPH_Comments__c', 'KPH_Account__c',
 ];
 const MM_CERTIFICATION_DATE_FIELD = 'MM_Certification_Date__c';
+const ACCOUNT_KPI_FIELDS = {
+  accountKpi: 'KPH_Account_KPI__c',
+  interactionKpi: 'KPH_Interaction_KPI__c',
+};
 
 const sameId = (a, b) => Boolean(a && b) && checklistRecordKey(a) === checklistRecordKey(b);
 const writeQueues = new Map();
@@ -81,15 +86,51 @@ const fetchCertificationMilestone = async (accountId) => {
   }
 };
 
+const fetchAccountKpi = async (accountId, field) => {
+  const unavailable = { value: null, status: 'unavailable' };
+  const where = buildIdMatchWhere('Id', accountId);
+  if (!where) return unavailable;
+  try {
+    // Read each optional KPI separately so one inaccessible field cannot
+    // hide the other KPIs, certification date, or checklist.
+    const rows = await runQuery({ object: 'Account', fields: ['Id', field], where, limit: 1 });
+    const account = rows.map(unwrap).find((row) => sameId(row?.Id, accountId));
+    if (!account || !Object.prototype.hasOwnProperty.call(account, field)) return unavailable;
+    const value = account[field];
+    if (value === null || value === '') return { value: null, status: 'ready' };
+    if (typeof value === 'number' && Number.isFinite(value) && Number.isInteger(value)) {
+      return { value, status: 'ready' };
+    }
+    // Preserve numeric strings: Salesforce Number(18, 0) can exceed JS's
+    // safe integer range, so converting them to Number would lose digits.
+    if (typeof value === 'string' && /^-?\d+(?:\.0+)?$/.test(value.trim())) {
+      return { value: value.trim().replace(/\.0+$/, ''), status: 'ready' };
+    }
+    return unavailable;
+  } catch {
+    return unavailable;
+  }
+};
+
 export const loadPostCallExecution = async () => {
   const selectedPlanId = await requireCurrentAccountPlanId();
   const context = await resolveShellContextForPlanId(selectedPlanId);
   const accountId = context.account?.id || context.plan?.accountId;
-  const [checklistItems, milestones] = await Promise.all([
+  const [checklistItems, milestones, kpiEntries] = await Promise.all([
     fetchPostLaunchChecklist(accountId),
     fetchCertificationMilestone(accountId),
+    Promise.all(Object.entries(ACCOUNT_KPI_FIELDS).map(async ([key, field]) =>
+      [key, await fetchAccountKpi(accountId, field)])),
   ]);
-  return { ...context, accountId, checklistItems, milestones };
+  // Confirmed mapping: Account KPI is A, Interaction KPI is B. Both cards
+  // display this CRM-owned pair; Trifecta also presents it as a percentage.
+  const { accountKpi, interactionKpi } = Object.fromEntries(kpiEntries);
+  const metric = { reached: accountKpi.value, total: interactionKpi.value, status: 'unavailable' };
+  if (accountKpi.status === 'ready' && interactionKpi.status === 'ready') {
+    metric.status = metric.reached === null || metric.total === null ? 'empty' : 'ready';
+    if (metric.status === 'ready' && !formatPostLaunchKpi(metric)) metric.status = 'unavailable';
+  }
+  return { ...context, accountId, checklistItems, milestones, kpis: { reach: { ...metric }, trifecta: { ...metric } } };
 };
 
 export const savePostLaunchChecklistItem = (item, changes) => {
@@ -131,24 +172,4 @@ export const savePostLaunchChecklistItem = (item, changes) => {
   // Both branches handle cleanup without creating an unhandled rejection.
   request.then(cleanup, cleanup);
   return request;
-};
-
-export const loadPostLaunchReach = async (planId, now = new Date()) => {
-  if (!planId) throw new Error('Select an account plan to load treater reach.');
-  const stakeholders = (await runQuery({
-    object: 'KPH_Stakeholder_Map__c',
-    fields: ['Id', 'KPH_Account_Plan__c', 'KPH_Account__c', 'KPH_MM_Target__c', 'KPH_MM_HCP_Classification__c', 'KPH_Is_Deleted__c'],
-    where: `${buildIdMatchWhere('KPH_Account_Plan__c', planId)} AND (KPH_Is_Deleted__c = false OR KPH_Is_Deleted__c = null)`,
-  })).map(unwrap).filter((row) => row && sameId(row.KPH_Account_Plan__c, planId));
-  const ids = eligibleReachHcpIds(stakeholders);
-  const calls = [];
-  // Bound each query for accounts with large stakeholder maps; use both ID forms.
-  for (let offset = 0; offset < ids.length; offset += 100) {
-    const variants = [...new Set(ids.slice(offset, offset + 100).flatMap((id) => salesforceIdVariants(id).length ? salesforceIdVariants(id) : [id]))];
-    calls.push(...(await runQuery({
-      object: 'Call2_vod__c', fields: ['Id', 'Account_vod__c', 'Call_Date_vod__c'],
-      where: `Account_vod__c IN ${inClause(variants)}`,
-    })).map(unwrap).filter(Boolean));
-  }
-  return calculateReach(stakeholders, calls, now);
 };
