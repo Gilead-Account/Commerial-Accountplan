@@ -1024,6 +1024,39 @@ wrap({
   ],
 };
 
+const PROFILE_MOCK_PLAN_IDS=[PENDING_APPROVAL_PLAN_ID, 'a0X8C00000Mock3AAD'];
+const cloneFixtureRow = (row, overrides={})=>{
+  const copy ={};
+  for (const [key, cell] of Object.entries(row)) copy[key]={...cell};
+  for (const [key, value] of Object.entries(overrides)) copy[key]={value};
+  return copy;
+}
+
+PROFILE_MOCK_PLAN_IDS.forEach((planId, i)=>{
+  const profileId = `a1A8C00000MockProf${i+2}`;
+  const tag = `p${i+2}`;
+  fixtures.KPH_Ecosystem_Plan__c.push(
+    ...fixtures.KPH_Ecosystem_Plan__c
+    .filter((r)=> r.KPH_Account_Plan__c?.value===PLAN_ID)
+    .map((r)=>cloneFixtureRow(r,{Id:profileId, KPH_Account_Plan__c:planId}))
+  );
+  fixtures.KPH_Ecosystem_Map_Dynamics__c.push(
+    ...fixtures.KPH_Ecosystem_Map_Dynamics__c
+    .filter((r)=> r.KPH_Account_Plan__c?.value===PLAN_ID)
+    .map((r)=>cloneFixtureRow(r,{Id:`${r.Id.value}-${tag}`,Account_Plan_vod__c:planId, KPH_Account_Profile__c:profileId}))
+  );
+  fixtures.KPH_Other_Healthcare_Networks__c.push(
+    ...fixtures.KPH_Other_Healthcare_Networks__c
+    .filter((r)=> r.KPH_Account_Profile__c?.value==='a1A8C00000MockProf1')
+    .map((r)=>cloneFixtureRow(r,{Id:`${r.Id.value}-${tag}`, KPH_Account_Profile__c:profileId}))
+  );
+   fixtures.KPH_Monthly_Executive_Summary__c.push(
+    ...fixtures.KPH_Monthly_Executive_Summary__c
+    .filter((r)=> r.KPH_Account_Plan__c?.value===PLAN_ID)
+    .map((r)=>cloneFixtureRow(r,{Id:`${r.Id.value}-${tag}`, KPH_Account_Plan__c:planId, KPH_Account_Profile__c:profileId}))
+  );
+
+})
 /**
  * Returns the rows whose where-clause field matches a value. Supports the
  * simple `Field = 'value'` form, OR'd variant matches, and `Field IN (...)`

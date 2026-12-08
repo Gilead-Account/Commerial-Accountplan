@@ -542,6 +542,7 @@ const filteredRows = useMemo(() => {
                           ...plan,
                           isPotentialAtc: plan.potentialAtc === true,
                           currentPhase: plan.accountPhase,
+                          openedFromPreAuthorization: isPreAuthorizationTab,
                         })
                         }
                   >
