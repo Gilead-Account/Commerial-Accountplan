@@ -325,6 +325,23 @@ function AppContent() {
     });
   };
 
+  const syncPostLaunchDueDates = (accountId, result) => {
+    setPageData((current) => {
+      const cached = current['post-call-execution'];
+      if (!cached || cached.accountId !== accountId) return current;
+      const patches = new Map(result.datePatches.map(({ id, ...patch }) => [id, patch]));
+      return {
+        ...current,
+        'post-call-execution': {
+          ...cached,
+          account: { ...cached.account, mmAtcPriority: result.tier },
+          milestones: { ...cached.milestones, ...result.milestones },
+          checklistItems: cached.checklistItems.map((item) => patches.has(item.id) ? { ...item, ...patches.get(item.id) } : item),
+        },
+      };
+    });
+  };
+
   const syncCriticalActivityAcrossCaches = (activity) => {
     if (!activity?.id) return;
     setPageData((current) => {
@@ -1518,6 +1535,8 @@ const handleOpenApprovalHistoryForCtam = () => {
                   isReadOnly={isReadOnly}
                   currentUserProfileName={currentUserProfileName}
                   onItemChange={(id, patch) => syncPostLaunchChecklistItem(activeData.accountId, id, patch)}
+                  onDueDatesChange={(result) => syncPostLaunchDueDates(activeData.accountId, result)}
+                  onNotify={showAppNotice}
                 />
               )}
 

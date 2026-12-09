@@ -113,6 +113,9 @@ export const buildStoredPostLaunchKpi = (numerator, denominator) => {
 export const canViewCommercialPostLaunchKpis = (profileName) => {
   if (typeof profileName !== 'string') return false;
   const profile = profileName.trim().toLowerCase().replace(/[_\u2013\u2014-]+/g, ' ').replace(/\s+/g, ' ');
-  if (!profile || /medical|\bmsl\b|science|scientific|scientist|\bheor\b/.test(profile)) return false;
-  return /commercial|\bsales\b|\b(?:ctam|cad|rad|kad|nad)\b|customer engagement|account manager|account director|therapy account|market access/.test(profile);
+  if (!profile || /^unknown(?: profile)?$/.test(profile)
+    || /medical|\bmsl\b|science|scientific|scientist|\bheor\b/.test(profile)) return false;
+  // CRM controls access to the page and its Account fields. A resolved
+  // non-Medical profile should not need a second, hardcoded name allowlist.
+  return true;
 };

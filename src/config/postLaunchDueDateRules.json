@@ -1,0 +1,217 @@
+{
+  "rules": [
+    {
+      "id": "gold-ready-to-go-email",
+      "checklistItem": "Send “Ready to Go” Email following Site Authorization",
+      "tier": "Gold",
+      "type": "Fixed",
+      "fixedDate": "2027-01-15",
+      "aliases": [
+        "Deliver “Now Approved” Email (Billing code, P&T Monograph, etc.)"
+      ]
+    },
+    {
+      "id": "silver-ready-to-go-email",
+      "checklistItem": "Send “Ready to Go” Email following Site Authorization",
+      "tier": "Silver",
+      "type": "Fixed",
+      "fixedDate": "2027-01-15",
+      "aliases": [
+        "Deliver “Now Approved” Email (Billing code, P&T Monograph, etc.)"
+      ]
+    },
+    {
+      "id": "bronze-ready-to-go-email",
+      "checklistItem": "Send “Ready to Go” Email following Site Authorization",
+      "tier": "Bronze",
+      "type": "Fixed",
+      "fixedDate": "2027-01-15",
+      "aliases": [
+        "Deliver “Now Approved” Email (Billing code, P&T Monograph, etc.)"
+      ]
+    },
+    {
+      "id": "gold-exception-availability",
+      "checklistItem": "Confirm Exception Availability (add exception process in MM profile section)",
+      "tier": "Gold",
+      "type": "Fixed",
+      "fixedDate": "2027-02-15",
+      "aliases": [
+        "Confirm Exception Availability"
+      ]
+    },
+    {
+      "id": "gold-value-proposition",
+      "checklistItem": "Deliver Value Proposition (Verbal Presentation)",
+      "tier": "Gold",
+      "type": "Relative",
+      "offsetDays": 30
+    },
+    {
+      "id": "gold-formulary-inclusion",
+      "checklistItem": "Validate Formulary Inclusion",
+      "tier": "Gold",
+      "type": "Relative",
+      "offsetDays": 120
+    },
+    {
+      "id": "gold-emr-order-set",
+      "checklistItem": "Validate Confirmed EMR Order Set Inclusion",
+      "tier": "Gold",
+      "type": "Relative",
+      "offsetDays": 120
+    },
+    {
+      "id": "gold-national-broadcast",
+      "checklistItem": "Send national broadcast invitation to P1 / P2 (Gold / Silver)",
+      "tier": "Gold",
+      "type": "Relative",
+      "offsetDays": 15,
+      "aliases": [
+        "Send National Broadcast Invitation to P1 / P2"
+      ]
+    },
+    {
+      "id": "gold-first-patient",
+      "checklistItem": "Identify 1st Patient",
+      "tier": "Gold",
+      "type": "Relative",
+      "offsetDays": 30
+    },
+    {
+      "id": "gold-first-pod-call",
+      "checklistItem": "Post Launch 1st POD call",
+      "tier": "Gold",
+      "type": "Relative",
+      "offsetDays": 7
+    },
+    {
+      "id": "gold-kite-konnect-awareness",
+      "checklistItem": "Account Awareness of Kite Konnect Offerings",
+      "tier": "Gold",
+      "type": "Relative",
+      "offsetDays": 30
+    },
+    {
+      "id": "silver-exception-availability",
+      "checklistItem": "Confirm Exception Availability (add exception process in MM profile section)",
+      "aliases": [
+        "Confirm Exception Availability"
+      ],
+      "tier": "Silver",
+      "type": "Fixed",
+      "fixedDate": "2027-02-15"
+    },
+    {
+      "id": "silver-value-proposition",
+      "checklistItem": "Deliver Value Proposition (Verbal Presentation)",
+      "tier": "Silver",
+      "type": "Relative",
+      "offsetDays": 60
+    },
+    {
+      "id": "bronze-exception-availability",
+      "checklistItem": "Confirm Exception Availability (add exception process in MM profile section)",
+      "aliases": [
+        "Confirm Exception Availability"
+      ],
+      "tier": "Bronze",
+      "type": "Fixed",
+      "fixedDate": "2027-02-15"
+    },
+    {
+      "id": "bronze-value-proposition",
+      "checklistItem": "Deliver Value Proposition (Verbal Presentation)",
+      "tier": "Bronze",
+      "type": "Relative",
+      "offsetDays": 180
+    },
+    {
+      "id": "bronze-emr-order-set",
+      "checklistItem": "Validate Confirmed EMR Order Set Inclusion",
+      "tier": "Bronze",
+      "type": "Relative",
+      "offsetDays": 120
+    },
+    {
+      "id": "bronze-national-broadcast",
+      "checklistItem": "Send national broadcast invitation to P1 / P2 (Gold / Silver)",
+      "aliases": [
+        "Send National Broadcast Invitation to P1 / P2"
+      ],
+      "tier": "Bronze",
+      "type": "Relative",
+      "offsetDays": 15
+    },
+    {
+      "id": "silver-formulary-inclusion",
+      "checklistItem": "Validate Formulary Inclusion",
+      "tier": "Silver",
+      "type": "Relative",
+      "offsetDays": 120
+    },
+    {
+      "id": "silver-emr-order-set",
+      "checklistItem": "Validate Confirmed EMR Order Set Inclusion",
+      "tier": "Silver",
+      "type": "Relative",
+      "offsetDays": 120
+    },
+    {
+      "id": "silver-national-broadcast",
+      "checklistItem": "Send national broadcast invitation to P1 / P2 (Gold / Silver)",
+      "aliases": ["Send National Broadcast Invitation to P1 / P2"],
+      "tier": "Silver",
+      "type": "Relative",
+      "offsetDays": 15
+    },
+    {
+      "id": "silver-first-patient",
+      "checklistItem": "Identify 1st Patient",
+      "tier": "Silver",
+      "type": "Relative",
+      "offsetDays": 30
+    },
+    {
+      "id": "silver-first-pod-call",
+      "checklistItem": "Post Launch 1st POD call",
+      "tier": "Silver",
+      "type": "Relative",
+      "offsetDays": 7
+    },
+    {
+      "id": "silver-kite-konnect-awareness",
+      "checklistItem": "Account Awareness of Kite Konnect Offerings",
+      "tier": "Silver",
+      "type": "Relative",
+      "offsetDays": 30
+    },
+    {
+      "id": "bronze-formulary-inclusion",
+      "checklistItem": "Validate Formulary Inclusion",
+      "tier": "Bronze",
+      "type": "Relative",
+      "offsetDays": 120
+    },
+    {
+      "id": "bronze-first-patient",
+      "checklistItem": "Identify 1st Patient",
+      "tier": "Bronze",
+      "type": "Relative",
+      "offsetDays": 45
+    },
+    {
+      "id": "bronze-first-pod-call",
+      "checklistItem": "Post Launch 1st POD call",
+      "tier": "Bronze",
+      "type": "Relative",
+      "offsetDays": 30
+    },
+    {
+      "id": "bronze-kite-konnect-not-applicable",
+      "checklistItem": "Account Awareness of Kite Konnect Offerings",
+      "tier": "Bronze",
+      "type": "NotApplicable"
+    }
+  ]
+}

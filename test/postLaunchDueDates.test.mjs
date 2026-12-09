@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   applyCommercialChecklistDueDates, calculateChecklistDueDate,
-  formatChecklistDate, isChecklistItemOverdue,
+  formatChecklistDate, formatChecklistDueDate, isChecklistDueDatePending, isChecklistItemOverdue, sortChecklistItems,
 } from '../src/lib/postLaunchChecklist.js';
 
 const item = (description, overrides = {}) => ({
@@ -74,7 +74,7 @@ test('dates use each ATC certification date and recalculate after it is added or
   assert.deepEqual(atcA.map(({ dueDate }) => dueDate), ['2027-03-31', '2027-02-15']);
   assert.deepEqual(atcB.map(({ dueDate }) => dueDate), ['2027-05-01', '2027-02-15']);
   assert.equal(formatChecklistDate(missing[0].dueDate, ''), '');
-  assert.equal(formatChecklistDate(atcA[0].dueDate), '03/31/2027');
+  assert.equal(formatChecklistDate(atcA[0].dueDate), '03-31-2027');
 });
 
 test('configuration changes take effect without changing calculator code', () => {
@@ -117,4 +117,23 @@ test('only incomplete commercial items with a due date strictly before today are
   assert.equal(isChecklistItemOverdue({ ...due, dueDate: null }, '2027-04-01'), false);
   assert.equal(isChecklistItemOverdue({ ...due, dueDate: 'invalid' }, '2027-04-01'), false);
   assert.equal(isChecklistItemOverdue(due, 'invalid'), false);
+});
+
+test('pending certification presentation applies only to relative Commercial rules and never appears overdue', () => {
+  const relativeItem = item(valueProposition);
+  assert.equal(isChecklistDueDatePending(relativeItem, { mmCertificationDate: null, mmCertificationDateStatus: 'ready' }), true);
+  assert.equal(isChecklistDueDatePending(relativeItem, { mmCertificationDate: '2027-01-04' }), false);
+  assert.equal(isChecklistDueDatePending(relativeItem, { mmCertificationDateStatus: 'unavailable' }), false);
+  assert.equal(isChecklistDueDatePending(item('Confirm Exception Availability')), false);
+  assert.equal(isChecklistDueDatePending(item('Send “Ready to Go” Email following Site Authorization')), false);
+  assert.equal(isChecklistDueDatePending(item('New item', { dueDateRule: { type: 'Relative' } })), true);
+  assert.equal(isChecklistDueDatePending(item(valueProposition, { dueDateRule: { type: 'Fixed' } })), false);
+  assert.equal(isChecklistDueDatePending(item(valueProposition, { functionName: 'Medical' })), false);
+  const pending = { ...relativeItem, dueDatePendingCertification: true };
+  assert.equal(formatChecklistDueDate(pending), 'Due date pending certification date');
+  assert.equal(isChecklistItemOverdue(pending, '2027-04-01'), false);
+  const fixed = item('Fixed', { dueDate: '2027-02-15' });
+  assert.equal(formatChecklistDueDate(fixed), '02-15-2027');
+  assert.equal(sortChecklistItems([pending, fixed], 'dueDate', 'asc')[0], fixed);
+  assert.equal(sortChecklistItems([pending, fixed], 'dueDate', 'desc')[0], fixed);
 });

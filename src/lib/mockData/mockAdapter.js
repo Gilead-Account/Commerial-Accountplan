@@ -5,11 +5,6 @@
 // shaped for an Account Plan / Overview screen.
 
 import { fixtures, filterByWhere, PLAN_ID } from '@/lib/mockData/fixtures';
-import dueDatePreview from './postLaunchDueDateRules.json';
-
-// Gold rules supplied for the local preview. The production alias
-// exports null so sample configuration never substitutes for CRM data.
-export const postLaunchDueDatePreview = dueDatePreview;
 
 const wrap = (obj) => {
   const out = {};

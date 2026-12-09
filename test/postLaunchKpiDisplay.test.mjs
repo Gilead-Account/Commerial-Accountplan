@@ -15,6 +15,8 @@ const loadPage = () => {
   if (!pageModule) pageModule = (async () => {
     const service = dataModule(`export const savePostLaunchChecklistItem = () => {
       throw new Error('Rendering KPI cards must not write CRM records.');
+    }; export const saveCalculatedPostLaunchDueDates = () => {
+      throw new Error('Rendering the checklist must not save due dates.');
     };`);
     const source = (await readFile(pageUrl, 'utf8'))
       .replace(/^\s*import\s+['"][^'"]+\.css['"];?\s*$/gm, '')
@@ -43,15 +45,56 @@ const cardsIn = (html) => [...html.matchAll(/<article\b[^>]*class="[^"]*\bplc-me
     text: textContent(markup),
     markup,
   }));
-const render = async (data = {}, profile = 'Commercial Profile') => {
+const render = async (data = {}, profile = 'Commercial Profile', props = {}) => {
   const { default: PostCallExecution } = await loadPage();
   const html = renderToStaticMarkup(React.createElement(PostCallExecution, {
-    data, currentUserProfileName: profile, onItemChange() {},
+    data, currentUserProfileName: profile, onItemChange() {}, ...props,
   }));
   return { html, cards: cardsIn(html), text: textContent(html) };
 };
 const ready = (reached, total) => ({ status: 'ready', reached, total });
 const unavailableNote = /unavailable|awaiting|pending/i;
+
+const writableData = () => ({
+  planId: 'a0X000000000001', accountId: '001000000000001',
+  dueDateWritebackAvailable: true, dueDateRuleCoverage: { Gold: 1, Silver: 0, Bronze: 0 },
+  checklistItems: [{ id: 'relative', description: 'Identify 1st Patient',
+    functionName: 'Commercial/Market Access', status: 'Not Started', comments: '' }],
+});
+
+test('editable checklist has no manual date-save toolbar, even with legacy capability flags', async () => {
+  const { html, text } = await render(writableData());
+  assert.doesNotMatch(text, /Calculation tier|Select tier|Save due dates to CRM/);
+  assert.doesNotMatch(html, /plc-date-writeback/);
+  assert.match(html, /aria-label="Post Launch Checklist"/);
+  assert.match(html, /Status for Identify 1st Patient/);
+});
+
+test('manual date-save controls stay absent for Medical, unresolved, read-only, or empty contexts', async () => {
+  for (const [data, profile, props] of [
+    [writableData(), 'Medical Profile'], [writableData(), null],
+    [writableData(), 'Commercial Profile', { isReadOnly: true }],
+    [{ ...writableData(), dueDateWritebackAvailable: false }, 'Commercial Profile'],
+    [{ ...writableData(), checklistItems: [] }, 'Commercial Profile'],
+  ]) {
+    const { text } = await render(data, profile, props);
+    assert.doesNotMatch(text, /Calculation tier|Save due dates to CRM/);
+  }
+});
+
+test('Bronze excludes Kite Konnect while other tiers can show it again', async () => {
+  const awareness = { id: 'awareness', description: 'Account Awareness of Kite Konnect Offerings',
+    functionName: 'Commercial/Market Access', status: 'Not Started', comments: 'Keep saved comments',
+    dueDate: '2027-02-03', dueDateNotApplicable: true };
+  const data = { ...writableData(), checklistItems: [...writableData().checklistItems, awareness] };
+  const bronze = await render(data);
+  assert.doesNotMatch(bronze.text, /Account Awareness of Kite Konnect Offerings|Keep saved comments/);
+  assert.match(bronze.text, /Identify 1st Patient/);
+  const restored = await render({ ...data, checklistItems: [...writableData().checklistItems,
+    { ...awareness, dueDateNotApplicable: false }] });
+  assert.match(restored.text, /Account Awareness of Kite Konnect Offerings/);
+  assert.match(restored.html, /Keep saved comments/);
+});
 
 test('dashboard restores both original business headings and retains the two milestone cards without resources', async () => {
   const { html, cards, text } = await render({
@@ -60,31 +103,32 @@ test('dashboard restores both original business headings and retains the two mil
   });
   assert.deepEqual(cards.map(({ heading }) => heading), [
     'Reach to MM CART Treaters', '“Trifecta” message to MM CAR T treaters',
-    'MM Certification Date', '1st Aph',
+    'MM Certification Date', '1st APH (MM only)',
   ]);
   assert.equal(cards[0].value, '12 / 20');
-  assert.equal(cards[1].value, '35%');
+  assert.equal(cards[1].value, '7 / 20');
   assert.match(cards[1].text, /7\s*\/\s*20/);
   assert.equal(cards[2].value, '11-16-2026');
   assert.equal(cards[3].value, '—');
-  assert.match(cards[3].text, /pending/i);
+  assert.doesNotMatch(cards[1].text, /%/);
+  assert.doesNotMatch(cards[3].markup, /pending/i);
   assert.doesNotMatch(text, /Account KPI|Interaction KPI|Guidance.*Resources|Work in Progress/i);
   assert.doesNotMatch(html, /plc-resources/);
 });
 
-test('Trifecta displays a percentage rounded to at most one decimal and keeps its distinct-HCP counts visible', async () => {
-  for (const [reached, total, percentage] of [[1, 3, '33.3%'], [2, 3, '66.7%'], [20, 20, '100%']]) {
+test('Trifecta displays only its fraction, with no percentage or secondary count row', async () => {
+  for (const [reached, total] of [[1, 3], [2, 3], [20, 20]]) {
     const { cards } = await render({ kpis: { reach: ready(reached, total), trifecta: ready(reached, total) } });
     assert.equal(cards[0].value, `${reached} / ${total}`);
-    assert.equal(cards[1].value, percentage);
-    assert.match(cards[1].text, new RegExp(`${reached}\\s*\\/\\s*${total}`));
+    assert.equal(cards[1].value, `${reached} / ${total}`);
+    assert.doesNotMatch(cards[1].markup, /%|plc-metric-counts/);
   }
 });
 
-test('zero reached remains a valid count and zero percent when eligible HCPs exist', async () => {
+test('zero reached remains a valid fraction when eligible HCPs exist', async () => {
   const { cards } = await render({ kpis: { reach: ready(0, 20), trifecta: ready(0, 20) } });
   assert.equal(cards[0].value, '0 / 20');
-  assert.equal(cards[1].value, '0%');
+  assert.equal(cards[1].value, '0 / 20');
   assert.match(cards[1].text, /0\s*\/\s*20/);
   assert.doesNotMatch(cards[0].text + cards[1].text, unavailableNote);
 });
@@ -92,7 +136,7 @@ test('zero reached remains a valid count and zero percent when eligible HCPs exi
 test('an empty eligible population shows 0 / 0 without inventing a Trifecta percentage', async () => {
   const { cards } = await render({ kpis: { reach: ready(0, 0), trifecta: ready(0, 0) } });
   assert.equal(cards[0].value, '0 / 0');
-  assert.equal(cards[1].value, '—');
+  assert.equal(cards[1].value, '0 / 0');
   assert.match(cards[1].text, /0\s*\/\s*0/);
   assert.match(cards[1].text, /no eligible treaters/i);
   assert.doesNotMatch(cards[1].text, /NaN|Infinity|\d\s*%/);
@@ -124,21 +168,22 @@ test('invalid numeric values cannot become reach counts or percentages', async (
   }
 });
 
-test('numeric-string counts retain all 18 digits and compute the percentage without precision loss', async () => {
-  for (const [reached, total, percentage] of [
-    ['12', '20', '60%'],
-    ['123456789012345678', '246913578024691356', '50%'],
-    ['0', '999999999999999999', '0%'],
+test('both fractions retain all 18 digits from numeric-string counts', async () => {
+  for (const [reached, total] of [
+    ['12', '20'],
+    ['123456789012345678', '246913578024691356'],
+    ['0', '999999999999999999'],
   ]) {
     const { cards } = await render({ kpis: { reach: ready(reached, total), trifecta: ready(reached, total) } });
     assert.equal(cards[0].value, `${reached} / ${total}`);
-    assert.equal(cards[1].value, percentage);
+    assert.equal(cards[1].value, `${reached} / ${total}`);
     assert.match(cards[1].text, new RegExp(`${reached}\\s*\\/\\s*${total}`));
   }
 });
 
-test('Commercial and Market Access profiles can see both qualified KPI cards', async () => {
-  for (const profile of ['Commercial Profile', 'KPH-CTAM Manager', 'KPH-Key Account Director', 'Market Access Profile']) {
+test('existing and newly enabled non-Medical profiles can see the KPI cards without a name allowlist', async () => {
+  for (const profile of ['Commercial Profile', 'KPH-CTAM Manager', 'KPH-Key Account Director', 'Market Access Profile',
+    'System Administrator', 'Regional Operations', 'Custom Org Profile', 'Support User']) {
     const { cards } = await render({ kpis: { reach: ready(1, 2), trifecta: ready(1, 2) } }, profile);
     assert.equal(cards.length, 4, profile);
     assert.equal(cards[0].heading, 'Reach to MM CART Treaters');
@@ -150,7 +195,7 @@ test('Medical, unknown, and unresolved profiles do not render the KPI section', 
   for (const profile of ['Medical Profile', 'KPH-Medical Science Liaison', 'Unknown Profile', '', null]) {
     const { html, cards, text } = await render({
       kpis: { reach: ready(1, 2), trifecta: ready(1, 2) },
-      milestones: { mmCertificationDate: '2026-11-16', firstApheresis: false },
+      milestones: { mmCertificationDate: '2026-11-16', firstMmAphDate: '2027-02-10' },
     }, profile);
     assert.equal(cards.length, 0, String(profile));
     assert.doesNotMatch(html, /class="plc-dashboard"|aria-label="Post-launch KPIs"/);
@@ -163,12 +208,13 @@ test('blank and zero KPI values display zero counts without treating successful 
   for (const blank of [null, '', '  ', 0]) {
     const { cards } = await render({ kpis: { reach: ready(blank, 20), trifecta: ready(blank, 20) } });
     assert.equal(cards[0].value, '0 / 20');
-    assert.equal(cards[1].value, '0%');
+    assert.equal(cards[1].value, '0 / 20');
     assert.match(cards[1].text, /0\s*\/\s*20/);
     assert.doesNotMatch(cards.map((card) => card.text).join(' '), /KPI unavailable|KPI not provided/);
   }
   const { cards } = await render({ kpis: { reach: ready(12, null), trifecta: ready(7, null) } });
   assert.equal(cards[0].value, '12 / 0');
+  assert.equal(cards[1].value, '7 / 0');
   assert.match(cards[1].text, /7\s*\/\s*0/);
 });
 
@@ -196,6 +242,7 @@ test('checklist due dates are read-only, blank when missing, and highlight only 
     assert.equal(cell[1].includes('is-overdue'), overdue, description);
     assert.doesNotMatch(cell[2], /input|select|textarea|button/);
     if (dueDate === null) assert.equal(textContent(cell[2]), '');
+    else assert.match(textContent(cell[2]), /^\d{2}-\d{2}-\d{4}(?: \(Overdue\))?$/);
     assert.equal(cell[2].includes('(Overdue)'), overdue, description);
   }
 });
@@ -214,5 +261,26 @@ test('Gold preview keeps certification read-only and retains calculated checklis
   assert.equal(cards.find((card) => card.heading === 'MM Certification Date').value, '01-04-2027');
   assert.doesNotMatch(html, /type="date"/);
   assert.doesNotMatch(text, /Preview MM Certification Date|Gold preview|Reset/);
-  assert.match(html, /data-label="Due Date"[^>]*>02\/03\/2027/);
+  assert.match(html, /data-label="Due Date"[^>]*>02-03-2027/);
+});
+
+test('pending dates explain certification, are not overdue, and leave status and 255-character comments editable', async () => {
+  const { html, cards } = await render({ checklistItems: [{
+    id: 'pending', accountId: '001000000000001', description: 'Validate Formulary Inclusion',
+    functionName: 'Commercial/Market Access', status: 'Not Started', comments: 'Working on it',
+    dueDate: '2000-01-01', dueDatePendingCertification: true,
+  }], milestones: { firstMmAphDate: '2027-02-10', firstMmAphDateStatus: 'ready' } });
+  const cell = html.match(/<td data-label="Due Date"[^>]*>([\s\S]*?)<\/td>/)[1];
+  assert.equal(textContent(cell), 'Due date pending certification date');
+  assert.doesNotMatch(cell, /Overdue|2000/);
+  assert.doesNotMatch(html, /is-overdue/);
+  assert.match(html, /maxlength="255"/i);
+  assert.doesNotMatch(html, /<select[^>]*disabled|<textarea[^>]*disabled/);
+  const aph = cards.find((card) => card.heading === '1st APH (MM only)');
+  assert.equal(aph.value, '02-10-2027');
+  assert.match(aph.markup, /<span class="plc-metric-qualifier">\(MM only\)<\/span>/);
+  const blank = await render({ milestones: { firstMmAphDate: null, firstMmAphDateStatus: 'ready' } });
+  assert.equal(blank.cards.find((card) => card.heading === '1st APH (MM only)').value, '—');
+  const failed = await render({ milestones: { firstMmAphDate: null, firstMmAphDateStatus: 'unavailable' } });
+  assert.match(failed.cards.find((card) => card.heading === '1st APH (MM only)').text, /date unavailable/);
 });

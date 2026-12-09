@@ -40,13 +40,15 @@ const loadService = async (overrides = {}) => {
   const shared = dataModule(`
     export const requireCurrentAccountPlanId = async () => '${planId}';
     export const resolveShellContextForPlanId = async () => globalThis['${stubKey}'].context;
+    export const getCurrentUserProfileName = async () => 'Commercial Profile';
   `);
   const model = dataModule(await readFile(new URL('../src/lib/postLaunchChecklist.js', import.meta.url), 'utf8'));
-  const preview = dataModule(`export const postLaunchDueDatePreview = ${JSON.stringify(stubs.dueDatePreview)};`);
+  const catalog = dataModule(`export default ${await readFile(new URL('../src/config/postLaunchDueDateRules.json', import.meta.url), 'utf8')};`);
   const source = (await readFile(new URL('../src/lib/dataservice/accountPlan/postCallExecution.js', import.meta.url), 'utf8'))
     .replace("'@/lib/dataservice/query'", `'${query}'`)
     .replace("'@/lib/dataservice/accountPlan/shared'", `'${shared}'`)
-    .replace("'@/lib/mockData/mockAdapter'", `'${preview}'`)
+    .replace("'@/config/postLaunchDueDateRules.json'", `'${catalog}'`)
+    .replace("'@/lib/approvalProfileAccess'", `'${new URL('../src/lib/approvalProfileAccess.js', import.meta.url).href}'`)
     .replace("'@/lib/postLaunchChecklist'", `'${model}'`)
     .replace("'@/lib/postLaunchKpis'", `'${new URL('../src/lib/postLaunchKpis.js', import.meta.url).href}'`);
   return { service: await import(dataModule(source)), queries, writes, stubs };
@@ -81,7 +83,7 @@ test('all five columns sort predictably; dates sort chronologically with missing
   assert.deepEqual(sortChecklistItems([{ ...rows[0], dueDate: '2027-01-01' }, { ...rows[1], dueDate: '2027-01-01' }]).map((row) => row.id), ['a', 'b']);
   assert.equal(rows[0].id, 'b', 'sorting does not mutate the source array');
   assert.equal(formatChecklistDate(null), 'Not provided');
-  assert.equal(formatChecklistDate('2027-01-04'), '01/04/2027');
+  assert.equal(formatChecklistDate('2027-01-04'), '01-04-2027');
   assert.equal(calendarDay('2027-02-30'), null);
   assert.equal(calendarDay('2027-01-04Tbad'), null);
 });
@@ -375,14 +377,12 @@ test('return navigation waits for pending Account writes before querying persist
   assert.equal((await reading)[0].comments, 'Saved after navigation');
 });
 
-test('Gold preview loads all nine spreadsheet rules, including Kite Konnect awareness at L + 30', async () => {
-  const dueDatePreview = JSON.parse(await readFile(new URL('../src/lib/mockData/postLaunchDueDateRules.json', import.meta.url), 'utf8'));
+test('preview loads all nine stored spreadsheet dates without enabling manual date saving', async () => {
   const { fixtures } = await import('../src/lib/mockData/fixtures.js');
   const records = fixtures.KPH_Post_Launch_Checklist_Item__c.map((row) => ({
     ...row, KPH_Account__c: { value: accountId },
   }));
   const { service, writes } = await loadService({
-    dueDatePreview,
     runQuery: async ({ object }) => object === 'Account'
       ? [{ Id: accountId, MM_Certification_Date__c: '2027-01-04' }]
       : records,
@@ -401,11 +401,11 @@ test('Gold preview loads all nine spreadsheet rules, including Kite Konnect awar
     'Post Launch 1st POD call': '2027-01-11',
     'Account Awareness of Kite Konnect Offerings': '2027-02-03',
   });
-  assert.ok(commercial.every((row) => row.dueDateRule?.id));
-  assert.equal('dueDatePreview' in data, false, 'sample rule configuration stays inside the loader');
+  assert.equal('dueDateRuleCoverage' in data, false);
+  assert.equal('dueDateWritebackAvailable' in data, false);
   const medical = data.checklistItems.find((row) => row.functionName === CHECKLIST_FUNCTIONS[1]);
   assert.equal(medical.dueDate, '2027-01-08');
-  assert.equal(writes.length, 0, 'preview calculations do not update CRM records');
+  assert.equal(writes.length, 0, 'loading the preview does not update CRM records');
 });
 
 test('live checklist retains stored CRM dates and has no preview controls or sample rules', async () => {
@@ -415,4 +415,60 @@ test('live checklist retains stored CRM dates and has no preview controls or sam
   const data = await service.loadPostCallExecution();
   assert.equal(data.checklistItems[0].dueDate, '2027-06-01');
   assert.equal('dueDatePreview' in data, false);
+});
+
+test('uncertified live ATCs show relative dates as pending, retain fixed dates, and preserve saved work after certification', async () => {
+  let certification = null;
+  const rows = [rawItem({ KPH_Due_Date__c: '2000-01-01', KPH_Comments__c: 'Started before certification' }),
+    rawItem({ Id: 'aPL000000000002', KPH_Checklist_Item__c: 'Confirm Exception Availability (add exception process in MM profile section)', KPH_Due_Date__c: '2027-02-15' })];
+  const { service, writes } = await loadService({ runQuery: async ({ object }) => object === 'Account'
+    ? [{ Id: accountId, MM_Certification_Date__c: certification }] : rows });
+  const first = await service.loadPostCallExecution();
+  const pending = first.checklistItems.find((row) => row.id === item.id);
+  assert.equal(pending.dueDatePendingCertification, true);
+  assert.equal(pending.dueDate, '2000-01-01', 'stored data is preserved, while presentation hides the stale date');
+  assert.equal(first.checklistItems.find((row) => row.id !== item.id).dueDatePendingCertification, false);
+  await service.savePostLaunchChecklistItem(pending, { status: 'Completed', comments: 'a'.repeat(255) });
+  assert.deepEqual(writes[0][2], { KPH_Status__c: 'Completed', KPH_Comments__c: 'a'.repeat(255) });
+  rows[0] = rawItem({ KPH_Due_Date__c: '2027-05-04', KPH_Status__c: 'Completed', KPH_Comments__c: 'a'.repeat(255) });
+  certification = '2027-01-04';
+  const refreshed = (await service.loadPostCallExecution()).checklistItems.find((row) => row.id === item.id);
+  assert.equal(refreshed.dueDatePendingCertification, false);
+  assert.equal(refreshed.dueDate, '2027-05-04');
+  assert.equal(refreshed.status, 'Completed');
+  assert.equal(refreshed.comments.length, 255);
+});
+
+test('MM-only APH card reads the manually maintained Date field on the selected Account', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  let aphDate = '2027-02-10';
+  const { service, queries, writes, stubs } = await loadService({ runQuery: async (params) => {
+    queries.push(params);
+    if (params.object !== 'Account') return [rawItem()];
+    return [{ Id: '001000000000002', KPH_1st_MM_APH_Date__c: '2000-01-01' },
+      { Id: `${accountId}AAA`, MM_Certification_Date__c: '2027-01-04', KPH_1st_MM_APH_Date__c: aphDate }];
+  } });
+  const data = await service.loadPostCallExecution();
+  assert.equal(data.milestones.firstMmAphDate, '2027-02-10');
+  assert.equal(data.milestones.firstMmAphDateStatus, 'ready');
+  const query = queries.find((request) => request.fields.includes('KPH_1st_MM_APH_Date__c'));
+  assert.equal(query.object, 'Account');
+  assert.deepEqual(query.fields, ['Id', 'KPH_1st_MM_APH_Date__c']);
+  assert.match(query.where, /Id = '001000000000001'/);
+  aphDate = '2027-02-11';
+  assert.equal((await service.loadPostCallExecution()).milestones.firstMmAphDate, '2027-02-11');
+  aphDate = null;
+  assert.equal((await service.loadPostCallExecution()).milestones.firstMmAphDateStatus, 'ready');
+  aphDate = '2027-02-30';
+  assert.equal((await service.loadPostCallExecution()).milestones.firstMmAphDateStatus, 'unavailable');
+  stubs.runQuery = async ({ object, fields }) => {
+    if (object !== 'Account') return [rawItem()];
+    if (fields.includes('KPH_1st_MM_APH_Date__c')) throw new Error('APH field unavailable');
+    return [{ Id: accountId, MM_Certification_Date__c: '2027-01-04' }];
+  };
+  const failure = await service.loadPostCallExecution();
+  assert.equal(failure.milestones.firstMmAphDateStatus, 'unavailable');
+  assert.equal(failure.milestones.mmCertificationDate, '2027-01-04');
+  assert.equal(failure.checklistItems.length, 1);
+  assert.equal(writes.length, 0, 'APH and certification dates remain read-only');
 });

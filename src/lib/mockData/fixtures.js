@@ -353,14 +353,15 @@ wrap({
       Kite_KLT_Sprint_Account__c: true,
       Kite_KAD_Target_List__c: true,
       Kite_Referral_Strategy_Target__c: false,
-      KPH_MM_ATC_Priority__c: 'P2',
+      KPH_MM_ATC_Priority__c: 'Gold',
       Territory_vod__c: 'US - North Region 4',
       RecordTypeId: '01241000000cF0GAAU',
       IsPersonAccount: false,
       Account_Identifier_vod__c: '998877',
       Account_Type__c: 'Hospital',
-      MM_Certification_Date__c: '2026-11-16', // Local preview only; production reads the Account field.
-      KPH_Account_KPI__c: 3, // Local preview only; production reads the Account field.
+      MM_Certification_Date__c: '2027-01-04', // Local preview only; production reads the Account field.
+      KPH_1st_MM_APH_Date__c: '2027-02-10', // Manually maintained on Account in CRM.
+      KPH_Account_KPI__c: 20, // Local preview only; production reads the Account field.
       KPH_Interaction_KPI__c: 12,
       KPH_Trifecta_Call_KPI__c: 7,
       KPH_Trifecta_HCP_KPI__c: 20,

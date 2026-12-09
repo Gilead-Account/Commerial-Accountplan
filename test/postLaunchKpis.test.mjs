@@ -160,14 +160,15 @@ test('invalid dates for eligible scoped interactions fail explicitly, without un
   assert.equal(result.reach.reached, 0);
 });
 
-test('Commercial/Market Access profile categories can view KPIs, while Medical wins and unknown profiles remain hidden', () => {
+test('CRM-enabled non-Medical profile names are not restricted to a Commercial allowlist', () => {
   for (const profile of [
     'Commercial Profile', 'Sales Representative', 'KPH-CTAM', 'Customer Engagement',
     'Account Manager', 'Account Director', 'Therapy Account', 'Market Access', 'KPH-Key Account Director',
     'KPH-CAD', 'KPH-RAD', 'KPH-KAD', 'KPH-NAD', 'KPH-CTAM Manager',
+    'System Administrator', 'Regional Operations', 'Custom Org Profile', 'Support User',
   ]) assert.equal(canViewCommercialPostLaunchKpis(profile), true, profile);
   for (const profile of [
-    null, undefined, '', '   ', 'Unknown Profile', 'System Administrator', 'Medical Profile', 'MSL',
+    null, undefined, '', '   ', 'Unknown', 'Unknown Profile', 'Medical Profile', 'MSL',
     'Science', 'Scientific Affairs', 'Scientist', 'HEOR', 'Commercial Medical', 'Sales / MSL', 'Market Access HEOR',
   ]) assert.equal(canViewCommercialPostLaunchKpis(profile), false, String(profile));
   assert.equal(canViewCommercialPostLaunchKpis('  market_access  '), true);
