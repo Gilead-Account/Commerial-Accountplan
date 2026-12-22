@@ -2,8 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import {
-  calendarDay, calculateReach, calculateTrifecta, CHECKLIST_FUNCTIONS, eligibleReachHcpIds,
-  formatChecklistDate, sortChecklistItems, TRIFECTA_TASKS,
+  calendarDay, CHECKLIST_FUNCTIONS, formatChecklistDate, sortChecklistItems,
 } from '../src/lib/postLaunchChecklist.js';
 
 const accountId = '001000000000001';
@@ -40,12 +39,15 @@ const loadService = async (overrides = {}) => {
   const shared = dataModule(`
     export const requireCurrentAccountPlanId = async () => '${planId}';
     export const resolveShellContextForPlanId = async () => globalThis['${stubKey}'].context;
+    export const getCurrentUserProfileName = async () => 'Commercial Profile';
   `);
   const model = dataModule(await readFile(new URL('../src/lib/postLaunchChecklist.js', import.meta.url), 'utf8'));
   const source = (await readFile(new URL('../src/lib/dataservice/accountPlan/postCallExecution.js', import.meta.url), 'utf8'))
     .replace("'@/lib/dataservice/query'", `'${query}'`)
     .replace("'@/lib/dataservice/accountPlan/shared'", `'${shared}'`)
-    .replace("'@/lib/postLaunchChecklist'", `'${model}'`);
+    .replace("'@/lib/approvalProfileAccess'", `'${new URL('../src/lib/approvalProfileAccess.js', import.meta.url).href}'`)
+    .replace("'@/lib/postLaunchChecklist'", `'${model}'`)
+    .replace("'@/lib/postLaunchKpis'", `'${new URL('../src/lib/postLaunchKpis.js', import.meta.url).href}'`);
   return { service: await import(dataModule(source)), queries, writes, stubs };
 };
 
@@ -78,52 +80,9 @@ test('all five columns sort predictably; dates sort chronologically with missing
   assert.deepEqual(sortChecklistItems([{ ...rows[0], dueDate: '2027-01-01' }, { ...rows[1], dueDate: '2027-01-01' }]).map((row) => row.id), ['a', 'b']);
   assert.equal(rows[0].id, 'b', 'sorting does not mutate the source array');
   assert.equal(formatChecklistDate(null), 'Not provided');
-  assert.equal(formatChecklistDate('2027-01-04'), '01/04/2027');
+  assert.equal(formatChecklistDate('2027-01-04'), '01-04-2027');
   assert.equal(calendarDay('2027-02-30'), null);
   assert.equal(calendarDay('2027-01-04Tbad'), null);
-});
-
-test('Trifecta follows the exact three-task baseline and keeps a denominator of three', () => {
-  const rows = TRIFECTA_TASKS.map((description) => ({ description, functionName: CHECKLIST_FUNCTIONS[0], status: 'Completed' }));
-  assert.deepEqual(calculateTrifecta(rows), { completed: 3, total: 3 });
-  assert.deepEqual(calculateTrifecta([]), { completed: 0, total: 3 });
-  assert.equal(calculateTrifecta([{ ...rows[0], functionName: 'Medical' }, { ...rows[1], status: 'Not Started' }]).completed, 0);
-  assert.equal(calculateTrifecta([rows[0], rows[0]]).completed, 2, 'duplicate records preserve the PRD baseline pending a business decision');
-});
-
-const stakeholder = (hcp, overrides = {}) => ({ KPH_Account__c: hcp, KPH_MM_Target__c: 'Yes', KPH_MM_HCP_Classification__c: 'Influencer; CAR-T Treater', ...overrides });
-test('reach deduplicates HCPs and 15/18-character IDs and excludes ineligible stakeholders', () => {
-  const hcp = '001000000000011';
-  const rows = [
-    stakeholder(hcp), stakeholder(`${hcp}AAA`), stakeholder('001000000000012', { KPH_Is_Deleted__c: true }),
-    stakeholder('001000000000013', { KPH_MM_Target__c: 'No' }), stakeholder('001000000000014', { KPH_MM_HCP_Classification__c: 'Former CAR T Treater' }),
-    stakeholder('', {}), stakeholder('001000000000015', { KPH_MM_Target__c: 'true', KPH_Is_Deleted__c: 'false' }),
-  ];
-  assert.equal(eligibleReachHcpIds(rows).length, 2);
-  assert.deepEqual(calculateReach(rows, [
-    { Account_vod__c: hcp, Call_Date_vod__c: '2027-04-04' },
-    { Account_vod__c: `${hcp}AAA`, Call_Date_vod__c: '2027-04-03' },
-    { Account_vod__c: '001000000000012', Call_Date_vod__c: '2027-04-04' },
-  ], new Date(2027, 3, 5)), { reached: 1, total: 2 });
-  assert.deepEqual(calculateReach([], []), { reached: 0, total: 0 });
-});
-
-test('reach uses launch, future-date, and strict 59/60 calendar-day boundaries', () => {
-  const today = new Date(2027, 3, 5, 12);
-  const dayAgo = (days) => new Date(Date.UTC(2027, 3, 5 - days)).toISOString().slice(0, 10);
-  const ids = ['001000000000011', '001000000000012', '001000000000013', '001000000000014'];
-  const rows = ids.map((id) => stakeholder(id));
-  assert.deepEqual(calculateReach(rows, [
-    { Account_vod__c: ids[0], Call_Date_vod__c: dayAgo(59) },
-    { Account_vod__c: ids[1], Call_Date_vod__c: dayAgo(60) },
-    { Account_vod__c: ids[2], Call_Date_vod__c: '2027-04-06' },
-    { Account_vod__c: ids[3], Call_Date_vod__c: '2027-02-30' },
-  ], today), { reached: 1, total: 4 });
-  for (const [date, expected] of [['2027-01-03', 0], ['2027-01-04', 1], ['2027-01-06', 0]]) {
-    assert.equal(calculateReach([rows[0]], [{ Account_vod__c: ids[0], Call_Date_vod__c: date }], new Date(2027, 0, 5)).reached, expected);
-  }
-  assert.equal(calculateReach([rows[0]], [{ Account_vod__c: ids[0], Call_Date_vod__c: '2026-11-12' }], new Date(2026, 10, 12)).reached, 0);
-  assert.equal(calendarDay(new Date(2027, 2, 15)) - calendarDay(new Date(2027, 2, 14)), 1, 'DST does not change calendar-day age');
 });
 
 test('loader queries the selected Account and supported functions and rejects missing context or query errors', async (t) => {
@@ -215,6 +174,131 @@ test('MM certification follows the Account selected by the current plan, includi
   assert.equal(second.milestones.mmCertificationDate, '2026-10-02');
 });
 
+test('both cards read their four independent KPI fields from the selected ATC, without HCP or call queries', async () => {
+  const { service, queries, writes } = await loadService({ runQuery: async (params) => {
+    queries.push(params);
+    if (params.object !== 'Account') return [rawItem()];
+    return [
+      { Id: '001000000000002', KPH_Account_KPI__c: 99, KPH_Interaction_KPI__c: 99 },
+      { Id: { value: `${accountId}AAA` }, KPH_Account_KPI__c: { value: 20 },
+        KPH_Interaction_KPI__c: { value: 12 }, KPH_Trifecta_Call_KPI__c: { value: 7 },
+        KPH_Trifecta_HCP_KPI__c: { value: 20 }, MM_Certification_Date__c: { value: '2026-11-16' } },
+    ];
+  } });
+  const loaded = await service.loadPostCallExecution();
+  assert.deepEqual(loaded.kpis, {
+    reach: { reached: 12, total: 20, status: 'ready' },
+    trifecta: { reached: 7, total: 20, status: 'ready' },
+  });
+  for (const field of ['KPH_Account_KPI__c', 'KPH_Interaction_KPI__c', 'KPH_Trifecta_Call_KPI__c', 'KPH_Trifecta_HCP_KPI__c']) {
+    const query = queries.find((params) => params.fields.includes(field));
+    assert.equal(query.object, 'Account');
+    assert.deepEqual(query.fields, ['Id', field]);
+    assert.match(query.where, /Id = '001000000000001'/);
+    assert.equal(query.limit, 1);
+  }
+  assert.equal(loaded.milestones.mmCertificationDate, '2026-11-16');
+  assert.equal(loaded.checklistItems.length, 1);
+  assert.deepEqual([...new Set(queries.map(({ object }) => object))].sort(), ['Account', 'KPH_Post_Launch_Checklist_Item__c']);
+  assert.equal(writes.length, 0, 'KPI values are read-only');
+});
+
+test('blank and invalid KPI counts stay distinct and field failures leave milestones and checklist usable', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  for (const [value, expectedStatus] of [
+    [null, 'ready'], ['', 'ready'], ['  ', 'ready'], [' 12.0 ', 'ready'], [-2, 'unavailable'],
+    [false, 'unavailable'], ['not a number', 'unavailable'], [1.5, 'unavailable'],
+    [Infinity, 'unavailable'], [undefined, 'unavailable'], [101, 'ready'],
+  ]) {
+    const { service } = await loadService({ runQuery: async ({ object }) => object === 'Account'
+      ? [{ Id: accountId, KPH_Account_KPI__c: 100, KPH_Interaction_KPI__c: value,
+        KPH_Trifecta_Call_KPI__c: 7, KPH_Trifecta_HCP_KPI__c: 100 }] : [rawItem()] });
+    const loaded = await service.loadPostCallExecution();
+    assert.equal(loaded.kpis.reach.status, expectedStatus);
+    assert.deepEqual(loaded.kpis.trifecta, { reached: 7, total: 100, status: 'ready' });
+    if (value === null || (typeof value === 'string' && !value.trim())) assert.equal(loaded.kpis.reach.reached, 0);
+    assert.equal(loaded.checklistItems.length, 1);
+  }
+  const { service } = await loadService({ runQuery: async ({ object, fields }) => {
+    if (object !== 'Account') return [rawItem()];
+    if (fields.includes('KPH_Account_KPI__c')) throw new Error('Field access denied');
+    return [{ Id: accountId, KPH_Interaction_KPI__c: 7, KPH_Trifecta_Call_KPI__c: 3,
+      KPH_Trifecta_HCP_KPI__c: 7, MM_Certification_Date__c: '2026-11-16' }];
+  } });
+  const loaded = await service.loadPostCallExecution();
+  assert.deepEqual(loaded.kpis.reach, { reached: 7, total: null, status: 'unavailable' });
+  assert.deepEqual(loaded.kpis.trifecta, { reached: 3, total: 7, status: 'ready' });
+  assert.equal(loaded.milestones.mmCertificationDate, '2026-11-16');
+  assert.equal(loaded.checklistItems.length, 1);
+});
+
+test('numeric KPIs follow Account switches and reload updated CRM values', async () => {
+  const secondAccountId = '001000000000002';
+  let firstValue = 3;
+  let firstTrifectaValue = 2;
+  const { service, stubs } = await loadService({ runQuery: async ({ object, where }) => {
+    if (object !== 'Account') return [];
+    return where.includes(secondAccountId)
+      ? [{ Id: secondAccountId, KPH_Account_KPI__c: 9, KPH_Interaction_KPI__c: 8,
+        KPH_Trifecta_Call_KPI__c: 1, KPH_Trifecta_HCP_KPI__c: 9 }]
+      : [{ Id: accountId, KPH_Account_KPI__c: 10, KPH_Interaction_KPI__c: firstValue,
+        KPH_Trifecta_Call_KPI__c: firstTrifectaValue, KPH_Trifecta_HCP_KPI__c: 10 }];
+  } });
+  assert.equal((await service.loadPostCallExecution()).kpis.reach.reached, 3);
+  firstValue = 5;
+  firstTrifectaValue = 4;
+  const refreshed = await service.loadPostCallExecution();
+  assert.equal(refreshed.kpis.reach.reached, 5);
+  assert.equal(refreshed.kpis.trifecta.reached, 4);
+  stubs.context = { planId, account: null, plan: { id: planId, accountId: secondAccountId } };
+  const second = await service.loadPostCallExecution();
+  assert.equal(second.accountId, secondAccountId);
+  assert.deepEqual(second.kpis, {
+    reach: { reached: 8, total: 9, status: 'ready' },
+    trifecta: { reached: 1, total: 9, status: 'ready' },
+  });
+});
+
+test('every blank Account KPI field becomes zero, while Trifecta field failures do not hide Reach or the checklist', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const fields = {
+    KPH_Interaction_KPI__c: ['reach', 'reached'], KPH_Account_KPI__c: ['reach', 'total'],
+    KPH_Trifecta_Call_KPI__c: ['trifecta', 'reached'], KPH_Trifecta_HCP_KPI__c: ['trifecta', 'total'],
+  };
+  const values = { KPH_Interaction_KPI__c: 12, KPH_Account_KPI__c: 20, KPH_Trifecta_Call_KPI__c: 7, KPH_Trifecta_HCP_KPI__c: 20 };
+  for (const [field, [card, count]] of Object.entries(fields)) {
+    for (const blank of [null, '', '  ']) {
+      const { service } = await loadService({ runQuery: async ({ object }) => object === 'Account'
+        ? [{ Id: accountId, ...values, [field]: blank }] : [rawItem()] });
+      const data = await service.loadPostCallExecution();
+      assert.equal(data.kpis[card][count], 0, `${field}: ${JSON.stringify(blank)}`);
+      assert.equal(data.kpis[card].status, 'ready');
+    }
+  }
+  const { service } = await loadService({ runQuery: async ({ object, fields: selectedFields }) => {
+    if (object !== 'Account') return [rawItem()];
+    if (selectedFields.includes('KPH_Trifecta_Call_KPI__c')) throw new Error('Trifecta field access denied');
+    return [{ Id: accountId, ...values, MM_Certification_Date__c: '2027-01-04' }];
+  } });
+  const data = await service.loadPostCallExecution();
+  assert.deepEqual(data.kpis.reach, { reached: 12, total: 20, status: 'ready' });
+  assert.equal(data.kpis.trifecta.status, 'unavailable');
+  assert.equal(data.checklistItems.length, 1);
+  assert.equal(data.milestones.mmCertificationDate, '2027-01-04');
+});
+
+test('all four Number(18, 0) KPI fields retain numeric-string precision', async () => {
+  const { service } = await loadService({ runQuery: async ({ object }) => object === 'Account'
+    ? [{ Id: accountId, KPH_Interaction_KPI__c: '123456789012345678', KPH_Account_KPI__c: '246913578024691356',
+      KPH_Trifecta_Call_KPI__c: '111111111111111111', KPH_Trifecta_HCP_KPI__c: '246913578024691356' }]
+    : [] });
+  const data = await service.loadPostCallExecution();
+  assert.deepEqual(data.kpis, {
+    reach: { reached: '123456789012345678', total: '246913578024691356', status: 'ready' },
+    trifecta: { reached: '111111111111111111', total: '246913578024691356', status: 'ready' },
+  });
+});
+
 test('writes allow only editable fields, validate statuses and comment length, and preserve clearing and multiline text', async () => {
   const { service, writes } = await loadService();
   await service.savePostLaunchChecklistItem(item, { status: 'Completed' });
@@ -290,21 +374,98 @@ test('return navigation waits for pending Account writes before querying persist
   assert.equal((await reading)[0].comments, 'Saved after navigation');
 });
 
-test('reach stays plan scoped and queries both HCP ID forms without filtering call status', async () => {
-  const hcp = '001000000000011';
-  const queries = [];
-  const { service } = await loadService({ runQuery: async (params) => {
+test('preview loads all nine stored spreadsheet dates without enabling manual date saving', async () => {
+  const { fixtures } = await import('../src/lib/mockData/fixtures.js');
+  const records = fixtures.KPH_Post_Launch_Checklist_Item__c.map((row) => ({
+    ...row, KPH_Account__c: { value: accountId },
+  }));
+  const { service, writes } = await loadService({
+    runQuery: async ({ object }) => object === 'Account'
+      ? [{ Id: accountId, MM_Certification_Date__c: '2027-01-04' }]
+      : records,
+  });
+  const data = await service.loadPostCallExecution();
+  const commercial = data.checklistItems.filter((row) => row.functionName === CHECKLIST_FUNCTIONS[0]);
+  assert.equal(commercial.length, 9);
+  assert.deepEqual(Object.fromEntries(commercial.map((row) => [row.description, row.dueDate])), {
+    'Send “Ready to Go” Email following Site Authorization': '2027-01-15',
+    'Confirm Exception Availability (add exception process in MM profile section)': '2027-02-15',
+    'Deliver Value Proposition (Verbal Presentation)': '2027-02-03',
+    'Validate Formulary Inclusion': '2027-05-04',
+    'Validate Confirmed EMR Order Set Inclusion': '2027-05-04',
+    'Send national broadcast invitation to P1 / P2 (Gold / Silver)': '2027-01-19',
+    'Identify 1st Patient': '2027-02-03',
+    'Post Launch 1st POD call': '2027-01-11',
+    'Account Awareness of Kite Konnect Offerings': '2027-02-03',
+  });
+  assert.equal('dueDateRuleCoverage' in data, false);
+  assert.equal('dueDateWritebackAvailable' in data, false);
+  const medical = data.checklistItems.find((row) => row.functionName === CHECKLIST_FUNCTIONS[1]);
+  assert.equal(medical.dueDate, '2027-01-08');
+  assert.equal(writes.length, 0, 'loading the preview does not update CRM records');
+});
+
+test('live checklist retains stored CRM dates and has no preview controls or sample rules', async () => {
+  const { service } = await loadService({ runQuery: async ({ object }) => object === 'Account'
+    ? [{ Id: accountId, MM_Certification_Date__c: '2027-01-04' }]
+    : [rawItem({ KPH_Due_Date__c: '2027-06-01' })] });
+  const data = await service.loadPostCallExecution();
+  assert.equal(data.checklistItems[0].dueDate, '2027-06-01');
+  assert.equal('dueDatePreview' in data, false);
+});
+
+test('uploaded CRM dates remain visible before certification and refresh only from uploaded data', async () => {
+  let certification = null;
+  const rows = [rawItem({ KPH_Due_Date__c: '2000-01-01', KPH_Comments__c: 'Started before certification' }),
+    rawItem({ Id: 'aPL000000000002', KPH_Checklist_Item__c: 'Confirm Exception Availability (add exception process in MM profile section)', KPH_Due_Date__c: '2027-02-15' })];
+  const { service, writes } = await loadService({ runQuery: async ({ object }) => object === 'Account'
+    ? [{ Id: accountId, MM_Certification_Date__c: certification }] : rows });
+  const first = await service.loadPostCallExecution();
+  const pending = first.checklistItems.find((row) => row.id === item.id);
+  assert.equal('dueDatePendingCertification' in pending, false);
+  assert.equal(pending.dueDate, '2000-01-01');
+  assert.equal(first.checklistItems.find((row) => row.id !== item.id).dueDate, '2027-02-15');
+  await service.savePostLaunchChecklistItem(pending, { status: 'Completed', comments: 'a'.repeat(255) });
+  assert.deepEqual(writes[0][2], { KPH_Status__c: 'Completed', KPH_Comments__c: 'a'.repeat(255) });
+  rows[0] = rawItem({ KPH_Due_Date__c: '2027-05-04', KPH_Status__c: 'Completed', KPH_Comments__c: 'a'.repeat(255) });
+  certification = '2027-01-04';
+  const refreshed = (await service.loadPostCallExecution()).checklistItems.find((row) => row.id === item.id);
+  assert.equal('dueDatePendingCertification' in refreshed, false);
+  assert.equal(refreshed.dueDate, '2027-05-04');
+  assert.equal(refreshed.status, 'Completed');
+  assert.equal(refreshed.comments.length, 255);
+});
+
+test('MM-only APH card reads the manually maintained Date field on the selected Account', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  let aphDate = '2027-02-10';
+  const { service, queries, writes, stubs } = await loadService({ runQuery: async (params) => {
     queries.push(params);
-    if (params.object === 'KPH_Stakeholder_Map__c') return [
-      { ...stakeholder(hcp), KPH_Account_Plan__c: planId },
-      { ...stakeholder('001000000000012'), KPH_Account_Plan__c: 'another-plan' },
-    ];
-    return [{ Account_vod__c: `${hcp}AAA`, Call_Date_vod__c: '2027-01-04' }];
+    if (params.object !== 'Account') return [rawItem()];
+    return [{ Id: '001000000000002', KPH_1st_MM_APH_Date__c: '2000-01-01' },
+      { Id: `${accountId}AAA`, MM_Certification_Date__c: '2027-01-04', KPH_1st_MM_APH_Date__c: aphDate }];
   } });
-  assert.deepEqual(await service.loadPostLaunchReach(planId, new Date(2027, 0, 5)), { reached: 1, total: 1 });
-  assert.match(queries[0].where, /KPH_Account_Plan__c/);
-  assert.match(queries[1].where, /001000000000011AAA/);
-  assert.match(queries[1].where, /'001000000000011'/);
-  assert.ok(!queries[1].where.includes('Status'));
-  await assert.rejects(service.loadPostLaunchReach(null), /Select an account plan/);
+  const data = await service.loadPostCallExecution();
+  assert.equal(data.milestones.firstMmAphDate, '2027-02-10');
+  assert.equal(data.milestones.firstMmAphDateStatus, 'ready');
+  const query = queries.find((request) => request.fields.includes('KPH_1st_MM_APH_Date__c'));
+  assert.equal(query.object, 'Account');
+  assert.deepEqual(query.fields, ['Id', 'KPH_1st_MM_APH_Date__c']);
+  assert.match(query.where, /Id = '001000000000001'/);
+  aphDate = '2027-02-11';
+  assert.equal((await service.loadPostCallExecution()).milestones.firstMmAphDate, '2027-02-11');
+  aphDate = null;
+  assert.equal((await service.loadPostCallExecution()).milestones.firstMmAphDateStatus, 'ready');
+  aphDate = '2027-02-30';
+  assert.equal((await service.loadPostCallExecution()).milestones.firstMmAphDateStatus, 'unavailable');
+  stubs.runQuery = async ({ object, fields }) => {
+    if (object !== 'Account') return [rawItem()];
+    if (fields.includes('KPH_1st_MM_APH_Date__c')) throw new Error('APH field unavailable');
+    return [{ Id: accountId, MM_Certification_Date__c: '2027-01-04' }];
+  };
+  const failure = await service.loadPostCallExecution();
+  assert.equal(failure.milestones.firstMmAphDateStatus, 'unavailable');
+  assert.equal(failure.milestones.mmCertificationDate, '2027-01-04');
+  assert.equal(failure.checklistItems.length, 1);
+  assert.equal(writes.length, 0, 'APH and certification dates remain read-only');
 });

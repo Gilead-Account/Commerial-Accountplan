@@ -88,6 +88,7 @@ const PAGES = [
 ];
 
 const PAGE_BY_KEY = Object.fromEntries(PAGES.map((p) => [p.key, p]));
+const PRE_AUTHORIZATION_HIDDEN_PAGE_KEYS = new Set(['post-call-execution']);
 const pageDataKey = (key) => PAGE_BY_KEY[key]?.dataKey || key;
 
 // Local-preview users mirror the live CRM list returned for the exact
@@ -220,7 +221,8 @@ function AppContent() {
   const managerApprovalReviewRequestRef = useRef(0);
   const managerApprovalReviewTimerRef = useRef(null);
   const appNoticeTimerRef = useRef(null);
-
+  const hidePostLaunchChecklist = selectedLauncherPlan?.openedFromPreAuthorization === true;
+  const sidebarPages = hidePostLaunchChecklist ? PAGES.filter((page)=>!PRE_AUTHORIZATION_HIDDEN_PAGE_KEYS.has(page.key)):PAGES;
   const activePage = PAGE_BY_KEY[activeKey];
   const activeDataKey = pageDataKey(activeKey);
   const activeStatus = pageStatus[activeDataKey] || (activePage?.loader ? 'loading' : 'idle');
@@ -318,6 +320,23 @@ function AppContent() {
         'post-call-execution': {
           ...cached,
           checklistItems: cached.checklistItems.map((item) => item.id === id ? { ...item, ...patch } : item),
+        },
+      };
+    });
+  };
+
+  const syncPostLaunchDueDates = (accountId, result) => {
+    setPageData((current) => {
+      const cached = current['post-call-execution'];
+      if (!cached || cached.accountId !== accountId) return current;
+      const patches = new Map(result.datePatches.map(({ id, ...patch }) => [id, patch]));
+      return {
+        ...current,
+        'post-call-execution': {
+          ...cached,
+          account: { ...cached.account, mmAtcPriority: result.tier },
+          milestones: { ...cached.milestones, ...result.milestones },
+          checklistItems: cached.checklistItems.map((item) => patches.has(item.id) ? { ...item, ...patches.get(item.id) } : item),
         },
       };
     });
@@ -476,8 +495,7 @@ function AppContent() {
     loadManagerApprovalReviewInBackground(plan);
     setPageStatus({ overview: 'loading' });
     setIsDesktopPlanSelected(true);
-    setSelectedLauncherPlan({...plan,isPotentialAtc: plan?.potentialAtc === true,dryRunDate:plan?.dryRunDate??null});
-   
+    setSelectedLauncherPlan({...plan,isPotentialAtc: plan?.potentialAtc === true,dryRunDate:plan?.dryRunDate??null, openedFromPreAuthorization:plan?.openedFromPreAuthorization === true});
   };
 
   const navigateToPage = (key) => {
@@ -1311,6 +1329,7 @@ const handleOpenApprovalHistoryForCtam = () => {
           if (
             !page.implemented ||
             !page.loader ||
+            (hidePostLaunchChecklist && PRE_AUTHORIZATION_HIDDEN_PAGE_KEYS.has(page.key))||
             loadedRef.current.has(dataKey) ||
             seenDataKeys.has(dataKey)
           ) {
@@ -1336,7 +1355,7 @@ const handleOpenApprovalHistoryForCtam = () => {
       cancelled = true;
       window.clearTimeout(timeoutId);
     };
-  }, [activeKey, pageStatus.overview, loadPage, shouldLoadAccountPlanPages]);
+  }, [activeKey, pageStatus.overview, loadPage, shouldLoadAccountPlanPages, hidePostLaunchChecklist]);
 
   if (shouldShowAccountPlanLauncher) {
     return (
@@ -1356,7 +1375,7 @@ const handleOpenApprovalHistoryForCtam = () => {
             <IpadViewContext.Provider value={selectedLauncherPlan?.ipadView ?? null}>
         <div className={`shell shell-frame${hasModalOpen ? ' modal-open' : ''}`}>
           <Sidebar
-            pages={PAGES}
+            pages={sidebarPages}
             activeKey={activeKey}
             onNavigate={navigateToPage}
             onPreloadPage={(key) => loadPage(key, { background: true })}
@@ -1513,7 +1532,10 @@ const handleOpenApprovalHistoryForCtam = () => {
                   key={`${activeData.planId}:${activeData.accountId}`}
                   data={activeData}
                   isReadOnly={isReadOnly}
+                  currentUserProfileName={currentUserProfileName}
                   onItemChange={(id, patch) => syncPostLaunchChecklistItem(activeData.accountId, id, patch)}
+                  onDueDatesChange={(result) => syncPostLaunchDueDates(activeData.accountId, result)}
+                  onNotify={showAppNotice}
                 />
               )}
 

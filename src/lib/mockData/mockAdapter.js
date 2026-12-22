@@ -119,6 +119,22 @@ const picklistLabels = {
       aALL: 'aALL',
       Other: 'Other',
     },
+    KPH_FACT_Accredited__c:{
+      Y:'Y',
+      N:'N',
+    },
+    KPH_Anito_Cel_Trial_Site__c:{
+      'iMM-1':'iMM-1',
+      'iMM-2':'iMM-2',
+      'iMM-2 & iMM-3':'iMM-1 & iMM-3',
+       None: 'None',
+    },
+    KPH_CAR_T_Program_Structure__c:{
+      Dedicted : 'Dedicted',
+      'Shared with BMT' : 'Shared with BMT',
+      'Shared with Heme/Onc' : 'Shared with Heme/Onc',
+      'Not specified' : 'Not specified',
+    },
   },
   Account_Plan_vod__c:{
     KPH_Account_Phase__c:{
@@ -131,6 +147,19 @@ const picklistLabels = {
       Inactive: 'Inactive'
     }
   },
+
+  Account_Team_Member_vod__c: {
+    KPH_CTAM_Territory_Description__c: {
+      Active: 'Active',
+      Inactive: 'Inactive',
+    },
+    KPH_Participation__c: {
+      Lead: 'Lead',
+      Core: 'Core',
+      Extended: 'Extended',
+    },
+  },
+  
   KPH_Barriers_and_Tactical_Actions__c: {
     KPH_Status__c: {
       'Identified - Not Started': 'Identified - Not Started',
@@ -211,7 +240,7 @@ const picklistLabels = {
       MM: 'MM',
     },
   },
-  Account_Team_Member_vod__c: {
+ Account_Team_Member_vod__c: {
     Account_Team_Member_Active__c: {
       Active: 'Active',
       Inactive: 'Inactive',

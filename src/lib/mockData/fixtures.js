@@ -21,15 +21,15 @@ const wrap = (obj) => {
 
 // Local preview examples only; CRM owns the production catalog and due dates.
 const previewChecklist = [
-  ['Send national broadcast invitation to P1 / P2 (Gold / Silver)', 'CTAM', '2027-01-04'],
-  ['Deliver “Now Approved” Email (Billing code, P&T Monograph, etc.)', 'Community Clinics: MAx RAD; Hospital: MAx KAD', '2027-01-06'],
-  ['Confirm Exception Availability (add exception process in MM profile section)', 'Community Clinics: MAx RAD; Hospital: MAx KAD', '2027-01-08'],
-  ['Deliver Value Proposition (Verbal Presentation)', 'Community Clinics: MAx RAD; Hospital: MAx KAD', '2027-01-11'],
-  ['Validate Formulary Inclusion', 'Community Clinics: MAx RAD; Hospital: MAx KAD', '2027-01-13'],
-  ['Validate Confirmed EMR Order Set Inclusion', 'MAx KAD/RAD', '2027-01-15'],
-  ['Identify 1st Patient', 'CTAM', '2027-01-18'],
-  ['Post Launch 1st POD call', 'CTAM', '2027-01-20'],
-  ['Account Awareness of Kite Konnect Offerings', 'Case Manager', null],
+  ['Send national broadcast invitation to P1 / P2 (Gold / Silver)', 'CTAM', '2027-01-19'],
+  ['Send “Ready to Go” Email following Site Authorization', 'Community Clinics: MAx RAD; Hospital: MAx KAD', '2027-01-15'],
+  ['Confirm Exception Availability (add exception process in MM profile section)', 'Community Clinics: MAx RAD; Hospital: MAx KAD', '2027-02-15'],
+  ['Deliver Value Proposition (Verbal Presentation)', 'Community Clinics: MAx RAD; Hospital: MAx KAD', '2027-02-03'],
+  ['Validate Formulary Inclusion', 'Community Clinics: MAx RAD; Hospital: MAx KAD', '2027-05-04'],
+  ['Validate Confirmed EMR Order Set Inclusion', 'MAx KAD/RAD', '2027-05-04'],
+  ['Identify 1st Patient', 'CTAM', '2027-02-03'],
+  ['Post Launch 1st POD call', 'CTAM', '2027-01-11'],
+  ['Account Awareness of Kite Konnect Offerings', 'Case Manager', '2027-02-03'],
   ['Determine expected timeframe for first Anito-cel administration in the first 30, 60, 90 days after approval', 'MSL', '2027-01-08'],
   ['Assess site confidence in clinical and AE management after activation', 'MSL', '2027-01-12'],
   ['Additional education provided post-activation', 'MSL', '2027-01-15'],
@@ -177,7 +177,7 @@ wrap({
   KPH_Account_Phase__c: 'Onboarding',
   KPH_Role__c:'KAD',
   KPH_Territory_Description__c: 'US - North Region 4',
-  Account_Team_Member_vod__c: 'US - South Region 4',
+  KPH_CTAM_Territory_Description__c: 'US - South Region 4',
   KPH_Dry_Run_Date__c: '2026-11-16',
   KPH_Comments__c: null,
   KPH_Last_Account_Insight_Update__c: '2026-04-20',
@@ -196,7 +196,7 @@ wrap({
   KPH_Account_Phase__c: 'Target / Interest',
    KPH_Role__c:'RAD',
   KPH_Territory_Description__c: 'US - North Region 4',
-  Account_Team_Member_vod__c: 'US - South Region 4',
+  KPH_CTAM_Territory_Description__c: 'US - South Region 4',
   KPH_Dry_Run_Date__c: '2026-12-01',
   KPH_Comments__c: null,
   KPH_Last_Account_Insight_Update__c: '2026-04-26',
@@ -215,7 +215,7 @@ wrap({
   KPH_Plan_status__c: 'Active',
   KPH_Account_Phase__c: 'Evaluating',
   KPH_Territory_Description__c: 'US - North Region 4',
-  Account_Team_Member_vod__c: 'US - South Region 4',
+  KPH_CTAM_Territory_Description__c: 'US - South Region 4',
   KPH_Role__c:'KAD',
   KPH_Dry_Run_Date__c: '2026-11-16',
   KPH_Comments__c: null,
@@ -353,12 +353,18 @@ wrap({
       Kite_KLT_Sprint_Account__c: true,
       Kite_KAD_Target_List__c: true,
       Kite_Referral_Strategy_Target__c: false,
-      KPH_MM_ATC_Priority__c: 'P2',
+      KPH_MM_ATC_Priority__c: 'Gold',
       Territory_vod__c: 'US - North Region 4',
       RecordTypeId: '01241000000cF0GAAU',
       IsPersonAccount: false,
       Account_Identifier_vod__c: '998877',
       Account_Type__c: 'Hospital',
+      MM_Certification_Date__c: '2027-01-04', // Local preview only; production reads the Account field.
+      KPH_1st_MM_APH_Date__c: '2027-02-10', // Manually maintained on Account in CRM.
+      KPH_Account_KPI__c: 20, // Local preview only; production reads the Account field.
+      KPH_Interaction_KPI__c: 12,
+      KPH_Trifecta_Call_KPI__c: 7,
+      KPH_Trifecta_HCP_KPI__c: 20,
     }),
     wrap({
       Id: '0018C00000MSite1AA',
@@ -1019,6 +1025,39 @@ wrap({
   ],
 };
 
+const PROFILE_MOCK_PLAN_IDS=[PENDING_APPROVAL_PLAN_ID, 'a0X8C00000Mock3AAD'];
+const cloneFixtureRow = (row, overrides={})=>{
+  const copy ={};
+  for (const [key, cell] of Object.entries(row)) copy[key]={...cell};
+  for (const [key, value] of Object.entries(overrides)) copy[key]={value};
+  return copy;
+}
+
+PROFILE_MOCK_PLAN_IDS.forEach((planId, i)=>{
+  const profileId = `a1A8C00000MockProf${i+2}`;
+  const tag = `p${i+2}`;
+  fixtures.KPH_Ecosystem_Plan__c.push(
+    ...fixtures.KPH_Ecosystem_Plan__c
+    .filter((r)=> r.KPH_Account_Plan__c?.value===PLAN_ID)
+    .map((r)=>cloneFixtureRow(r,{Id:profileId, KPH_Account_Plan__c:planId}))
+  );
+  fixtures.KPH_Ecosystem_Map_Dynamics__c.push(
+    ...fixtures.KPH_Ecosystem_Map_Dynamics__c
+    .filter((r)=> r.KPH_Account_Plan__c?.value===PLAN_ID)
+    .map((r)=>cloneFixtureRow(r,{Id:`${r.Id.value}-${tag}`,Account_Plan_vod__c:planId, KPH_Account_Profile__c:profileId}))
+  );
+  fixtures.KPH_Other_Healthcare_Networks__c.push(
+    ...fixtures.KPH_Other_Healthcare_Networks__c
+    .filter((r)=> r.KPH_Account_Profile__c?.value==='a1A8C00000MockProf1')
+    .map((r)=>cloneFixtureRow(r,{Id:`${r.Id.value}-${tag}`, KPH_Account_Profile__c:profileId}))
+  );
+   fixtures.KPH_Monthly_Executive_Summary__c.push(
+    ...fixtures.KPH_Monthly_Executive_Summary__c
+    .filter((r)=> r.KPH_Account_Plan__c?.value===PLAN_ID)
+    .map((r)=>cloneFixtureRow(r,{Id:`${r.Id.value}-${tag}`, KPH_Account_Plan__c:planId, KPH_Account_Profile__c:profileId}))
+  );
+
+})
 /**
  * Returns the rows whose where-clause field matches a value. Supports the
  * simple `Field = 'value'` form, OR'd variant matches, and `Field IN (...)`

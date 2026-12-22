@@ -72,9 +72,7 @@ const PLAN_FIELDS_BASE = [
   'KPH_Is_Submitted__c',
   'KPH_Dry_Run_Date__c',
   'KPH_Last_Refresh_Date__c',
-  'Account_Team_Member_vod__c'
-  // 'KPH_Potential_ATC__c',
-  // 'KPH_Account_Phase__c',
+ 
 ];
 
 export const PLAN_FIELDS = isOnline()
@@ -1209,33 +1207,27 @@ const resolvePlanStrategy = (planId, strategy) => {
 
 const buildBarrierDriverWriteFieldsWithPlanStrategy = (planId, form) => {
   const fields = buildBarrierDriverWriteFields(form);
-  // const strategyValue = barrierDriverUsesStrategy(form.indication)
-  //   ? String(form.strategy || '').trim()
-  //   : '';
-  const strategyValue = String(fields[BARRIER_DRIVER_STRATEGY_FIELD] || '').trim();
-  if(form?.isPotentialAtc || !strategyValue) return Promise.resolve(fields);
+  const strategyValue = barrierDriverUsesStrategy(form.indication)
+    ? String(form.strategy || '').trim()
+    : '';
+  if (form?.isPotentialAtc || !strategyValue) {
+    return Promise.resolve({
+      ...fields,
+      [PLAN_STRATEGY_LOOKUP_FIELD]: null,
+    });
+  }
+  if (!planId) {
+    return Promise.resolve(
+      form.planStrategyId
+        ? { ...fields, [PLAN_STRATEGY_LOOKUP_FIELD]: form.planStrategyId }
+        : fields
+    );
+  }
 
-  // if (!strategyValue) {
-  //   return Promise.resolve({
-  //     ...fields,
-  //     [PLAN_STRATEGY_LOOKUP_FIELD]: null,
-  //   });
-  // }
-  // if (!planId) {
-  //   return Promise.resolve(
-  //     form.planStrategyId
-  //       ? { ...fields, [PLAN_STRATEGY_LOOKUP_FIELD]: form.planStrategyId }
-  //       : fields
-  //   );
-  // }
-
-  // return resolvePlanStrategy(planId, strategyValue).then((planStrategyId) => ({
-  //   ...fields,
-  //   [PLAN_STRATEGY_LOOKUP_FIELD]: planStrategyId,
-  // }));
-   return resolvePlanStrategy(planId,strategyValue).then((planStrategyById)=>{
-    planStrategyById ? {...fields,[PLAN_STRATEGY_LOOKUP_FIELD]:planStrategyById}:fields
-   })
+  return resolvePlanStrategy(planId, strategyValue).then((planStrategyId) => ({
+    ...fields,
+    [PLAN_STRATEGY_LOOKUP_FIELD]: planStrategyId,
+  }));
 };
 
 const retryBarrierDriverWriteWithoutOptional = (writer, fields, omittedOptionalFields = []) =>

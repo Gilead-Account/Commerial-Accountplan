@@ -749,7 +749,7 @@ function HierarchyRow({ record, openCountMap, closedCountMap, isExpanded, activi
         <div className="bd-tree-copy">
           <div className="bd-tree-title-line">
             <span className={`bd-type-pill ${record.type === 'Driver' ? 'driver' : 'barrier'}`}>
-              {record.category || 'Category'}
+             {record.category || 'Category'}
             </span>
             <h4 title={record.name || ''}>{truncateDisplay(record.name || 'Untitled', TITLE_DISPLAY_LIMIT)}</h4>
           </div>
@@ -869,7 +869,7 @@ function RecordCard({ record, isExpanded, activities, openCountMap, closedCountM
         <div className="bd-tree-copy">
           <div className="bd-tree-title-line">
             <span className={`bd-type-pill ${record.type === 'Driver' ? 'driver' : 'barrier'}`}>
-              {record.category || 'Category'}
+              {record.category || 'Category'}-{record.strategyLabel || 'Strategy'}
             </span>
             <h4 title={record.name || ''}>{truncateDisplay(record.name || 'Untitled', TITLE_DISPLAY_LIMIT)}</h4>
           </div>

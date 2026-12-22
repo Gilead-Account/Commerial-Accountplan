@@ -1,18 +1,15 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { loadPostLaunchReach, savePostLaunchChecklistItem } from '@/lib/dataservice/accountPlan/postCallExecution';
+import { savePostLaunchChecklistItem } from '@/lib/dataservice/accountPlan/postCallExecution';
 import {
   CHECKLIST_COMMENT_LIMIT, CHECKLIST_FUNCTIONS, CHECKLIST_STATUSES,
-  calculateTrifecta, calendarDay, formatChecklistDate, sortChecklistItems,
+  calendarDay, formatChecklistDate, formatChecklistDueDate, isChecklistItemOverdue, sortChecklistItems,
 } from '@/lib/postLaunchChecklist';
+import { canViewCommercialPostLaunchKpis, formatPostLaunchKpi } from '@/lib/postLaunchKpis';
 import './PostCallExecution.css';
 
 const COLUMNS = [
   ['description', 'Checklist Item'], ['accountable', 'Accountable'], ['dueDate', 'Due Date'],
   ['status', 'Status'], ['comments', 'Comments'],
-];
-const RESOURCES = [
-  ['Post Launch Checklist Guide', 'Checklist guide'], ['CE / Marketing', 'IVA BTEs'],
-  ['Market Access', 'Billing, P&T'], ['Marketing ops', 'New Approvals'],
 ];
 
 function ChecklistRow({ item, isReadOnly, onItemChange }) {
@@ -28,6 +25,7 @@ function ChecklistRow({ item, isReadOnly, onItemChange }) {
   const statusPending = useRef(false);
   const commentPending = useRef(false);
   const mounted = useRef(true);
+  const overdue = isChecklistItemOverdue({ ...item, status });
   useEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; };
@@ -87,7 +85,10 @@ function ChecklistRow({ item, isReadOnly, onItemChange }) {
     <tr className={status === 'Completed' ? 'plc-row-completed' : ''}>
       <td data-label="Checklist Item" className="plc-task"><span>{item.description}</span></td>
       <td data-label="Accountable">{item.accountable || <span className="plc-missing">Not provided</span>}</td>
-      <td data-label="Due Date" className="plc-date">{formatChecklistDate(item.dueDate)}</td>
+      <td data-label="Due Date" className={`plc-date${overdue ? ' is-overdue' : ''}`}>
+        {formatChecklistDueDate(item)}
+        {overdue && <span className="plc-sr-only"> (Overdue)</span>}
+      </td>
       <td data-label="Status">
         <label className="plc-sr-only" htmlFor={`${fieldId}-status`}>Status for {item.description}</label>
         <div className="plc-status-control">
@@ -138,65 +139,46 @@ function DashboardIcon({ type }) {
   );
 }
 
-function GuidanceResources() {
+function ReachKpi({ label, icon, metric }) {
+  const formatted = formatPostLaunchKpi(metric);
+  const ready = Boolean(formatted);
+  const noEligibleTreaters = ready && formatted.counts === '0 / 0';
   return (
-    <aside className="plc-resources" aria-labelledby="plc-resources-title">
-      <h3 id="plc-resources-title"><span className="plc-resource-book" aria-hidden="true" />Guidance &amp; Resources</h3>
-      <ul className="plc-resource-list">{RESOURCES.map(([category, description], index) => <li key={category} className={`plc-resource plc-resource-${index}`}>
-        <span className="plc-resource-name">{category}<span className="plc-sr-only">: {description}</span></span>
-        <span className="plc-resource-unavailable">Work in Progress</span>
-      </li>)}</ul>
-    </aside>
+    <article className="plc-metric">
+      <div className="plc-metric-heading"><h3>{label}</h3><DashboardIcon type={icon} /></div>
+      <div className="plc-metric-value" aria-label={!ready ? `${label} unavailable` : undefined}>{formatted?.counts ?? '—'}</div>
+      {noEligibleTreaters && <p className="plc-kpi-note">No eligible treaters</p>}
+      {!ready && <p className={metric?.status === 'empty' ? 'plc-kpi-note' : 'plc-kpi-error'} role="status">{metric?.status === 'empty' ? 'KPI not provided' : 'KPI unavailable'}</p>}
+    </article>
   );
 }
 
-function Dashboard({ items, planId, milestones = {} }) {
-  const [reach, setReach] = useState({ planId, status: 'loading' });
-  useEffect(() => {
-    let active = true;
-    setReach({ planId, status: 'loading' });
-    loadPostLaunchReach(planId).then(
-      (value) => { if (active) setReach({ planId, status: 'ready', ...value }); },
-      () => { if (active) setReach({ planId, status: 'error' }); }
-    );
-    return () => { active = false; };
-  }, [planId]);
-  const currentReach = reach.planId === planId ? reach : { status: 'loading' };
-  const trifecta = calculateTrifecta(items);
+function Dashboard({ kpis = {}, milestones = {}, showCommercialKpis }) {
   const certificationDate = calendarDay(milestones.mmCertificationDate) !== null
-    ? formatChecklistDate(milestones.mmCertificationDate).replaceAll('/', '-') : null;
+    ? formatChecklistDate(milestones.mmCertificationDate) : null;
   const certificationUnavailable = milestones.mmCertificationDateStatus === 'unavailable';
-  const firstApheresis = milestones.firstApheresis === true ? 'Yes'
-    : milestones.firstApheresis === false ? 'No' : String(milestones.firstApheresis || '').trim();
+  const firstMmAphDate = formatChecklistDate(milestones.firstMmAphDate, '—');
   return (
-    <div className="plc-dashboard" role="region" aria-label="Post-launch dashboard and resources">
-      <article className="plc-metric">
-        <div className="plc-metric-heading"><h3>Reach to MM CAR T treaters</h3><DashboardIcon type="reach" /></div>
-        <div className="plc-metric-value" role="status">
-          {currentReach.status === 'ready' ? <>{currentReach.reached} <span>of {currentReach.total}</span></> : <><span aria-hidden="true">— of —</span><span className="plc-sr-only">{currentReach.status === 'loading' ? 'Loading treater reach' : 'Treater reach unavailable. Could not load call or stakeholder data.'}</span></>}
-        </div>
-        <p className={currentReach.status === 'error' ? 'plc-kpi-error' : 'plc-sr-only'}>{currentReach.status === 'error' ? 'Reach unavailable' : currentReach.status === 'loading' ? 'Loading reach…' : 'Eligible treaters reached in the last 60 days'}</p>
-      </article>
-      <article className="plc-metric">
-        <div className="plc-metric-heading"><h3>“Trifecta” message to MM CAR T treaters</h3><DashboardIcon type="message" /></div>
-        <div className="plc-metric-value">{trifecta.completed} <span>of {trifecta.total}</span></div>
-        <p className="plc-sr-only">Configured checklist activities completed</p>
-      </article>
+    <div className="plc-dashboard" role="region" aria-label="Post-launch KPIs" style={{ '--plc-dashboard-columns': showCommercialKpis ? 4 : 2 }}>
+      {showCommercialKpis && <>
+        <ReachKpi label="Reach to MM CART Treaters" icon="reach" metric={kpis.reach} />
+        <ReachKpi label="“Trifecta” message to MM CAR T treaters" icon="message" metric={kpis.trifecta} />
+      </>}
       <article className="plc-metric">
         <div className="plc-metric-heading"><h3>MM Certification Date</h3><DashboardIcon type="certification" /></div>
         <div className="plc-metric-value is-milestone" aria-label={certificationDate ? undefined : certificationUnavailable ? 'MM certification date unavailable' : 'MM certification date not provided'}>{certificationDate || '—'}</div>
         {certificationUnavailable && <p className="plc-kpi-error" role="status">Certification date unavailable</p>}
       </article>
       <article className="plc-metric">
-        <div className="plc-metric-heading"><h3>1st Aph</h3><DashboardIcon type="apheresis" /></div>
-        <div className="plc-metric-value is-milestone" aria-label={firstApheresis ? undefined : 'First apheresis unavailable'}>{firstApheresis || '—'}</div>
+        <div className="plc-metric-heading"><h3>1st APH <span className="plc-metric-qualifier">(MM only)</span></h3><DashboardIcon type="apheresis" /></div>
+        <div className="plc-metric-value is-milestone" aria-label={firstMmAphDate === '—' ? 'First MM apheresis date not provided' : undefined}>{firstMmAphDate}</div>
+        {milestones.firstMmAphDateStatus === 'unavailable' && <p className="plc-kpi-error" role="status">1st MM APH date unavailable</p>}
       </article>
-      <GuidanceResources />
     </div>
   );
 }
 
-export default function PostCallExecution({ data, onItemChange, isReadOnly = false }) {
+export default function PostCallExecution({ data, onItemChange, isReadOnly = false, currentUserProfileName = null }) {
   const items = data.checklistItems || [];
   const [sort, setSort] = useState({ key: 'dueDate', direction: 'asc' });
   const visibleItems = useMemo(() => sortChecklistItems(items.filter((item) => item.functionName === CHECKLIST_FUNCTIONS[0]), sort.key, sort.direction), [items, sort]);
@@ -207,7 +189,8 @@ export default function PostCallExecution({ data, onItemChange, isReadOnly = fal
     <section className="page page-post-launch" aria-labelledby="plc-title">
       <h2 id="plc-title" className="plc-sr-only">Post Launch Checklist</h2>
       {isReadOnly && <p className="plc-readonly" role="status">This account plan is view only. Checklist updates are unavailable.</p>}
-      <Dashboard items={items} planId={data.planId} milestones={data.milestones || {}} />
+      {canViewCommercialPostLaunchKpis(currentUserProfileName) && <Dashboard kpis={data.kpis} milestones={data.milestones}
+        showCommercialKpis />}
       <section className="plc-checklist-panel" aria-label="Account checklist">
         {visibleItems.length === 0 ? <div className="plc-empty">No checklist items are available for this Account.</div> : <div className="plc-table-container">
           <table className="plc-table" aria-label="Post Launch Checklist">

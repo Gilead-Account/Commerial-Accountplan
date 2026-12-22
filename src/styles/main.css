@@ -3001,12 +3001,12 @@ button {
         minmax(0, 0.78fr)
         minmax(0, 0.68fr)
         minmax(0, 0.72fr)
-        minmax(0, 0.78fr)
-        minmax(0, 0.58fr)
-        minmax(0, 1.18fr)
         minmax(0, 0.88fr)
         minmax(0, 0.88fr)
-        minmax(0, 0.78fr)
+        minmax(0, 0.88fr)
+        minmax(0, 0.88fr)
+        minmax(0, 0.88fr)
+        minmax(0, 0.88fr)
         68px;
     align-items: center;
     min-width: 0;
