@@ -78,7 +78,6 @@
 .plc-task { font-weight: 700; }
 .plc-table .plc-date { padding-inline: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .plc-table .plc-date.is-overdue { color: #a32f36; }
-.plc-table .plc-date.is-pending-certification { white-space: normal; color: var(--plc-muted); font-size: 12px; }
 .plc-missing { color: var(--plc-muted); font-weight: 400; }
 .plc-status-control { position: relative; }
 .plc-table .plc-status {

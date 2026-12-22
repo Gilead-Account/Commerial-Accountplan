@@ -15,8 +15,6 @@ const loadPage = () => {
   if (!pageModule) pageModule = (async () => {
     const service = dataModule(`export const savePostLaunchChecklistItem = () => {
       throw new Error('Rendering KPI cards must not write CRM records.');
-    }; export const saveCalculatedPostLaunchDueDates = () => {
-      throw new Error('Rendering the checklist must not save due dates.');
     };`);
     const source = (await readFile(pageUrl, 'utf8'))
       .replace(/^\s*import\s+['"][^'"]+\.css['"];?\s*$/gm, '')
@@ -82,13 +80,14 @@ test('manual date-save controls stay absent for Medical, unresolved, read-only, 
   }
 });
 
-test('Bronze excludes Kite Konnect while other tiers can show it again', async () => {
+test('all uploaded Commercial rows stay visible regardless of tier or obsolete exclusion flags', async () => {
   const awareness = { id: 'awareness', description: 'Account Awareness of Kite Konnect Offerings',
     functionName: 'Commercial/Market Access', status: 'Not Started', comments: 'Keep saved comments',
     dueDate: '2027-02-03', dueDateNotApplicable: true };
   const data = { ...writableData(), checklistItems: [...writableData().checklistItems, awareness] };
   const bronze = await render(data);
-  assert.doesNotMatch(bronze.text, /Account Awareness of Kite Konnect Offerings|Keep saved comments/);
+  assert.match(bronze.text, /Account Awareness of Kite Konnect Offerings/);
+  assert.match(bronze.html, /Keep saved comments/);
   assert.match(bronze.text, /Identify 1st Patient/);
   const restored = await render({ ...data, checklistItems: [...writableData().checklistItems,
     { ...awareness, dueDateNotApplicable: false }] });
@@ -264,16 +263,16 @@ test('Gold preview keeps certification read-only and retains calculated checklis
   assert.match(html, /data-label="Due Date"[^>]*>02-03-2027/);
 });
 
-test('pending dates explain certification, are not overdue, and leave status and 255-character comments editable', async () => {
+test('uploaded dates remain visible without certification and retain Status, Comments, and APH display', async () => {
   const { html, cards } = await render({ checklistItems: [{
     id: 'pending', accountId: '001000000000001', description: 'Validate Formulary Inclusion',
     functionName: 'Commercial/Market Access', status: 'Not Started', comments: 'Working on it',
     dueDate: '2000-01-01', dueDatePendingCertification: true,
   }], milestones: { firstMmAphDate: '2027-02-10', firstMmAphDateStatus: 'ready' } });
   const cell = html.match(/<td data-label="Due Date"[^>]*>([\s\S]*?)<\/td>/)[1];
-  assert.equal(textContent(cell), 'Due date pending certification date');
-  assert.doesNotMatch(cell, /Overdue|2000/);
-  assert.doesNotMatch(html, /is-overdue/);
+  assert.equal(textContent(cell), '01-01-2000 (Overdue)');
+  assert.doesNotMatch(html, /Due date pending certification date|is-pending-certification/);
+  assert.match(html, /is-overdue/);
   assert.match(html, /maxlength="255"/i);
   assert.doesNotMatch(html, /<select[^>]*disabled|<textarea[^>]*disabled/);
   const aph = cards.find((card) => card.heading === '1st APH (MM only)');

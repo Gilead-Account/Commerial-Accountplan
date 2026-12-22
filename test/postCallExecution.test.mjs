@@ -25,7 +25,6 @@ const loadService = async (overrides = {}) => {
     runQuery: async (params) => { queries.push(params); return []; },
     updateRecord: async (...args) => { writes.push(args); return { success: true }; },
     context: { planId, account: { id: accountId }, plan: { id: planId, accountId } },
-    dueDatePreview: null,
     ...overrides,
   };
   const stubKey = `postLaunchStubs${Math.random()}`;
@@ -43,11 +42,9 @@ const loadService = async (overrides = {}) => {
     export const getCurrentUserProfileName = async () => 'Commercial Profile';
   `);
   const model = dataModule(await readFile(new URL('../src/lib/postLaunchChecklist.js', import.meta.url), 'utf8'));
-  const catalog = dataModule(`export default ${await readFile(new URL('../src/config/postLaunchDueDateRules.json', import.meta.url), 'utf8')};`);
   const source = (await readFile(new URL('../src/lib/dataservice/accountPlan/postCallExecution.js', import.meta.url), 'utf8'))
     .replace("'@/lib/dataservice/query'", `'${query}'`)
     .replace("'@/lib/dataservice/accountPlan/shared'", `'${shared}'`)
-    .replace("'@/config/postLaunchDueDateRules.json'", `'${catalog}'`)
     .replace("'@/lib/approvalProfileAccess'", `'${new URL('../src/lib/approvalProfileAccess.js', import.meta.url).href}'`)
     .replace("'@/lib/postLaunchChecklist'", `'${model}'`)
     .replace("'@/lib/postLaunchKpis'", `'${new URL('../src/lib/postLaunchKpis.js', import.meta.url).href}'`);
@@ -417,7 +414,7 @@ test('live checklist retains stored CRM dates and has no preview controls or sam
   assert.equal('dueDatePreview' in data, false);
 });
 
-test('uncertified live ATCs show relative dates as pending, retain fixed dates, and preserve saved work after certification', async () => {
+test('uploaded CRM dates remain visible before certification and refresh only from uploaded data', async () => {
   let certification = null;
   const rows = [rawItem({ KPH_Due_Date__c: '2000-01-01', KPH_Comments__c: 'Started before certification' }),
     rawItem({ Id: 'aPL000000000002', KPH_Checklist_Item__c: 'Confirm Exception Availability (add exception process in MM profile section)', KPH_Due_Date__c: '2027-02-15' })];
@@ -425,15 +422,15 @@ test('uncertified live ATCs show relative dates as pending, retain fixed dates, 
     ? [{ Id: accountId, MM_Certification_Date__c: certification }] : rows });
   const first = await service.loadPostCallExecution();
   const pending = first.checklistItems.find((row) => row.id === item.id);
-  assert.equal(pending.dueDatePendingCertification, true);
-  assert.equal(pending.dueDate, '2000-01-01', 'stored data is preserved, while presentation hides the stale date');
-  assert.equal(first.checklistItems.find((row) => row.id !== item.id).dueDatePendingCertification, false);
+  assert.equal('dueDatePendingCertification' in pending, false);
+  assert.equal(pending.dueDate, '2000-01-01');
+  assert.equal(first.checklistItems.find((row) => row.id !== item.id).dueDate, '2027-02-15');
   await service.savePostLaunchChecklistItem(pending, { status: 'Completed', comments: 'a'.repeat(255) });
   assert.deepEqual(writes[0][2], { KPH_Status__c: 'Completed', KPH_Comments__c: 'a'.repeat(255) });
   rows[0] = rawItem({ KPH_Due_Date__c: '2027-05-04', KPH_Status__c: 'Completed', KPH_Comments__c: 'a'.repeat(255) });
   certification = '2027-01-04';
   const refreshed = (await service.loadPostCallExecution()).checklistItems.find((row) => row.id === item.id);
-  assert.equal(refreshed.dueDatePendingCertification, false);
+  assert.equal('dueDatePendingCertification' in refreshed, false);
   assert.equal(refreshed.dueDate, '2027-05-04');
   assert.equal(refreshed.status, 'Completed');
   assert.equal(refreshed.comments.length, 255);

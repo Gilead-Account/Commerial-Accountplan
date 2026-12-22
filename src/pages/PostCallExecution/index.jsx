@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { saveCalculatedPostLaunchDueDates, savePostLaunchChecklistItem } from '@/lib/dataservice/accountPlan/postCallExecution';
+import { savePostLaunchChecklistItem } from '@/lib/dataservice/accountPlan/postCallExecution';
 import {
   CHECKLIST_COMMENT_LIMIT, CHECKLIST_FUNCTIONS, CHECKLIST_STATUSES,
   calendarDay, formatChecklistDate, formatChecklistDueDate, isChecklistItemOverdue, sortChecklistItems,
@@ -85,7 +85,7 @@ function ChecklistRow({ item, isReadOnly, onItemChange }) {
     <tr className={status === 'Completed' ? 'plc-row-completed' : ''}>
       <td data-label="Checklist Item" className="plc-task"><span>{item.description}</span></td>
       <td data-label="Accountable">{item.accountable || <span className="plc-missing">Not provided</span>}</td>
-      <td data-label="Due Date" className={`plc-date${overdue ? ' is-overdue' : ''}${item.dueDatePendingCertification ? ' is-pending-certification' : ''}`}>
+      <td data-label="Due Date" className={`plc-date${overdue ? ' is-overdue' : ''}`}>
         {formatChecklistDueDate(item)}
         {overdue && <span className="plc-sr-only"> (Overdue)</span>}
       </td>
@@ -178,47 +178,16 @@ function Dashboard({ kpis = {}, milestones = {}, showCommercialKpis }) {
   );
 }
 
-export default function PostCallExecution({ data, onItemChange, onDueDatesChange, onNotify, isReadOnly = false, currentUserProfileName = null }) {
+export default function PostCallExecution({ data, onItemChange, isReadOnly = false, currentUserProfileName = null }) {
   const items = data.checklistItems || [];
   const [sort, setSort] = useState({ key: 'dueDate', direction: 'asc' });
-  const [dateSyncStatus, setDateSyncStatus] = useState('');
-  const syncCallbacks = useRef({ onDueDatesChange, onNotify });
-  useEffect(() => { syncCallbacks.current = { onDueDatesChange, onNotify }; });
-  const hasCommercialItems = items.some((item) => item.functionName === CHECKLIST_FUNCTIONS[0]);
-  useEffect(() => {
-    if (isReadOnly || !hasCommercialItems || !data.planId || !data.accountId
-      || !canViewCommercialPostLaunchKpis(currentUserProfileName)) return;
-    let active = true;
-    setDateSyncStatus('Updating checklist due dates…');
-    saveCalculatedPostLaunchDueDates({ planId: data.planId, accountId: data.accountId }).then((result) => {
-      if (!active) return;
-      syncCallbacks.current.onDueDatesChange?.(result);
-      const unresolved = result.failed.length + result.skipped.length;
-      setDateSyncStatus(unresolved ? 'Some due dates were left unchanged.'
-        : result.pending.length ? 'Relative due dates are pending certification.' : 'Checklist due dates are up to date.');
-      if (unresolved) syncCallbacks.current.onNotify?.({
-        tone: result.failed.length ? 'error' : 'info',
-        title: result.failed.length ? 'Some due dates could not be saved' : 'Some due-date rules are still needed',
-        detail: `${result.failed.length ? `${result.failed.length} could not be saved. Reopen the checklist to retry. ` : ''}${result.skipped.length ? `${result.skipped.length} items have no confirmed rule for ${result.tier}; their dates were kept.` : ''}`,
-        duration: 7000,
-      });
-    }).catch(() => {
-      if (!active) return;
-      setDateSyncStatus('Due dates could not be updated.');
-      syncCallbacks.current.onNotify?.({ tone: 'error', title: 'Due dates could not be updated',
-        detail: 'Check access to MM ATC Priority, MM Certification Date, and checklist due dates, then reopen the checklist to retry.', duration: 7000 });
-    });
-    return () => { active = false; };
-  }, [data.planId, data.accountId, data.dueDateSyncVersion, isReadOnly, currentUserProfileName, hasCommercialItems]);
-  const visibleItems = useMemo(() => sortChecklistItems(items.filter((item) => item.functionName === CHECKLIST_FUNCTIONS[0]
-    && !item.dueDateNotApplicable), sort.key, sort.direction), [items, sort]);
+  const visibleItems = useMemo(() => sortChecklistItems(items.filter((item) => item.functionName === CHECKLIST_FUNCTIONS[0]), sort.key, sort.direction), [items, sort]);
   const completed = visibleItems.filter((item) => item.status === 'Completed').length;
   const selectSort = (key) => setSort((current) => ({ key, direction: current.key === key && current.direction === 'asc' ? 'desc' : 'asc' }));
 
   return (
     <section className="page page-post-launch" aria-labelledby="plc-title">
       <h2 id="plc-title" className="plc-sr-only">Post Launch Checklist</h2>
-      <span className="plc-sr-only" role="status">{dateSyncStatus}</span>
       {isReadOnly && <p className="plc-readonly" role="status">This account plan is view only. Checklist updates are unavailable.</p>}
       {canViewCommercialPostLaunchKpis(currentUserProfileName) && <Dashboard kpis={data.kpis} milestones={data.milestones}
         showCommercialKpis />}

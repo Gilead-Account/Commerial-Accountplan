@@ -496,7 +496,6 @@ function AppContent() {
     setPageStatus({ overview: 'loading' });
     setIsDesktopPlanSelected(true);
     setSelectedLauncherPlan({...plan,isPotentialAtc: plan?.potentialAtc === true,dryRunDate:plan?.dryRunDate??null, openedFromPreAuthorization:plan?.openedFromPreAuthorization === true});
-   
   };
 
   const navigateToPage = (key) => {
